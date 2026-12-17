@@ -1,0 +1,11 @@
+{
+  "name": "ocboom-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.3",
+  "workspaces": ["packages/ocboom"],
+  "scripts": {
+    "build": "bun run --cwd packages/ocboom build",
+    "test": "echo Run bun test from packages/ocboom && exit 1"
+  }
+}
