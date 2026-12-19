@@ -1,13 +1,18 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import { Resvg } from "@resvg/resvg-js"
-import opentype from "opentype.js"
+import { loadFonts, runsToPath, shapeRuns } from "./fonts.ts"
+import { decodePng, encodePng, type PngImage } from "./png.ts"
 
-// Single source of truth for every file in docs/brand. Run `bun run brand` to regenerate,
+// Single source of truth for every generated file in docs/brand. Run `bun run brand` to regenerate,
 // or `bun script/brand.ts --check` to verify the committed files are current.
-const TAGLINE = "Lazy typing. Lethal prompts."
-const DESCRIPTOR = "Chat autocomplete, prompt library & boom rewrites for OpenCode."
-const TITLE = `ocboom — ${TAGLINE} ${DESCRIPTOR}`
+const TAGLINE_EN = "Lazy typing. Lethal prompts."
+const DESCRIPTOR_EN = "Chat autocomplete, prompt library & boom rewrites for OpenCode."
+const TITLE_EN = `ocboom — ${TAGLINE_EN} ${DESCRIPTOR_EN}`
+
+const TAGLINE_ZH = "少打字，写好词。"
+const DESCRIPTOR_ZH = "OpenCode 终端对话补全、提示词库与 boom 草稿重写。"
+const TITLE_ZH = `ocboom — ${TAGLINE_ZH} ${DESCRIPTOR_ZH}`
 
 const palette = {
   light: {
@@ -18,7 +23,8 @@ const palette = {
     muted: "#525866",
     attr: "#2D3340",
     accent: "#B83B0A",
-    modes: { clarify: "#9A5B00", deeper: "#C2410C", unreal: "#075985", rage: "#B91C1C" },
+    chat: "#075985",
+    modes: { clarify: "#475569", deeper: "#1D4ED8", delusional: "#9A4A08", swarm: "#BE123C" },
   },
   dark: {
     bg: "#0B0E14",
@@ -26,9 +32,10 @@ const palette = {
     border: "#263042",
     ink: "#F6F5F1",
     muted: "#94A0B4",
-    attr: "#BAC6DA",
+    attr: "#C6D0E2",
     accent: "#F5A524",
-    modes: { clarify: "#F5A524", deeper: "#FFA94D", unreal: "#38BDF8", rage: "#F87171" },
+    chat: "#7AA2FF",
+    modes: { clarify: "#9FB0C8", deeper: "#6EA2F7", delusional: "#EBA93E", swarm: "#E85D66" },
   },
 }
 
@@ -42,25 +49,90 @@ const tile = {
   ghost: "#8C96A8",
 }
 
-// Surface tones used inside the social card's vector TUI preview, mirroring OpenCode's focus rail.
 const ui = {
   shell: "#111622",
-  popup: "#171D2B",
-  composer: "#0E121B",
-  selected: "#1E2B45",
-  selectedBorder: "#2D3B55",
+  card: "#141A26",
+  cardTop: "#161D2B",
+  cardBottom: "#101520",
+  cardBorder: "#263146",
+  cardBorderTop: "#364560",
+  cardBorderBottom: "#1C2434",
+  pillBg: "#171F2E",
   focus: "#7AA2FF",
   dot: "#1A2232",
 }
 
+// Ordered cool-to-hot escalation matching the 4 modes: calm baseline -> analytical depth -> ignition leap -> redline swarm.
+const PERSONAS = [
+  {
+    key: "clarify",
+    mode: "clarify",
+    index: "01",
+    ring: { hi: "#D7E0EE", mid: "#9FB0C8", lo: "#5B6B82" },
+    label: "Clarify & structure",
+    detail: "Clean draft, exact scope",
+    handle: "ocboom",
+  },
+  {
+    key: "deeper",
+    mode: "deeper",
+    index: "02",
+    ring: { hi: "#A9CAFF", mid: "#6EA2F7", lo: "#3B62A8" },
+    label: "Deeper, not bigger",
+    detail: "Primary sources & checks",
+    handle: "@felixrieseberg",
+  },
+  {
+    key: "delusional",
+    mode: "ambitious",
+    index: "03",
+    ring: { hi: "#FBD17A", mid: "#EBA93E", lo: "#9E6618" },
+    label: "A little delusional",
+    detail: "100x leaps & hard proof",
+    handle: "@poteto",
+  },
+  {
+    key: "swarm",
+    mode: "rage",
+    index: "04",
+    ring: { hi: "#FFA3A8", mid: "#E85D66", lo: "#962F38" },
+    label: "F*** it, swarm it",
+    detail: "Swarms & zero mistakes",
+    handle: "@xQc",
+  },
+] as const
+
 const root = path.resolve(import.meta.dir, "../../..")
 const output = path.join(root, "docs/brand")
-const fonts = {
-  bold: await font(700),
-  regular: await font(400),
-}
+const avatarDataTarget = path.join(import.meta.dir, "../src/avatar-data.ts")
+const TUI_AVATAR_SIZE = 88
+const fonts = await loadFonts()
 
 requireContrast()
+
+const personaRaw = new Map(
+  await Promise.all(
+    PERSONAS.map(async (persona) => {
+      const bytes = await Bun.file(path.join(output, "personas", `${persona.key}.png`)).bytes()
+      return [persona.key, Buffer.from(bytes).toString("base64")] as const
+    }),
+  ),
+)
+
+// Render crisp circular transparent avatars: 256px for README cards, 128px for social.svg/png, and compact 96px for TUI.
+const circularAvatars = new Map(
+  PERSONAS.map((persona) => {
+    const circleSvg = circularAvatarSvg(personaRaw.get(persona.key)!, persona.ring)
+    return [
+      persona.key,
+      {
+        large: png(circleSvg, 256),
+        embed: Buffer.from(png(circleSvg, 128)).toString("base64"),
+        tui: compactAvatar(png(circleSvg, TUI_AVATAR_SIZE)),
+      },
+    ] as const
+  }),
+)
 
 const files = [
   svg("icon-light", 64, 64, "ocboom", icon(tile.light)),
@@ -73,9 +145,11 @@ const files = [
   }),
   svg("wordmark-mono-black", ...wordmarkSize(), "ocboom", wordmark("#000000")),
   svg("wordmark-mono-white", ...wordmarkSize(), "ocboom", wordmark("#FFFFFF")),
-  svg("lockup-light", 720, 278, TITLE, lockup(palette.light, tile.light)),
-  svg("lockup-dark", 720, 278, TITLE, lockup(palette.dark, tile.dark, tile.edge)),
-  svg("social", 1280, 640, TITLE, social()),
+  svg("lockup-light", 720, 178, TITLE_EN, lockup(palette.light, tile.light, "en")),
+  svg("lockup-dark", 720, 178, TITLE_EN, lockup(palette.dark, tile.dark, "en", tile.edge)),
+  svg("lockup-zh-light", 720, 178, TITLE_ZH, lockup(palette.light, tile.light, "zh")),
+  svg("lockup-zh-dark", 720, 178, TITLE_ZH, lockup(palette.dark, tile.dark, "zh", tile.edge)),
+  svg("social", 1280, 640, TITLE_EN, social()),
   svg(
     "avatar",
     512,
@@ -84,6 +158,7 @@ const files = [
     `<rect width="512" height="512" fill="${tile.light}"/><g transform="scale(8)">${glyph()}</g>`,
   ),
 ]
+
 const outputs = [
   ...files.map((file) => [`${file.name}.svg`, new TextEncoder().encode(file.svg)] as const),
   ...[
@@ -94,6 +169,7 @@ const outputs = [
   ].map(
     ([name, width]) => [`${name}.png`, png(files.find((file) => file.name === name)!.svg, width as number)] as const,
   ),
+  ...PERSONAS.map((persona) => [`avatar-${persona.key}.png`, circularAvatars.get(persona.key)!.large] as const),
 ]
 
 const check = process.argv.includes("--check")
@@ -109,7 +185,83 @@ const stale = (
   )
 ).filter((name) => name !== undefined)
 assert.deepEqual(stale, [], `Stale brand assets (run bun run brand): ${stale.join(", ")}`)
-console.log(`${check ? "Verified" : "Generated"} ${outputs.length} brand files in docs/brand.`)
+await syncAvatarData(check)
+console.log(`${check ? "Verified" : "Generated"} ${outputs.length} brand files in docs/brand and src/avatar-data.ts.`)
+
+function compactAvatar(rawPng: Uint8Array) {
+  const image = decodePng(rawPng)
+  const data = image.data
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) {
+      data[i] = 0
+      data[i + 1] = 0
+      data[i + 2] = 0
+      data[i + 3] = 0
+      continue
+    }
+    data[i] = Math.min(255, Math.round(data[i] / 8) * 8)
+    data[i + 1] = Math.min(255, Math.round(data[i + 1] / 8) * 8)
+    data[i + 2] = Math.min(255, Math.round(data[i + 2] / 8) * 8)
+    data[i + 3] = data[i + 3] > 247 ? 255 : Math.min(255, Math.round(data[i + 3] / 16) * 16)
+  }
+  return { image, bytes: encodePng(image) }
+}
+
+async function syncAvatarData(verifyOnly: boolean) {
+  const entries = PERSONAS.map((persona) => [persona.mode, circularAvatars.get(persona.key)!.tui] as const)
+  if (!verifyOnly) {
+    const body = [
+      "// Generated by script/brand.ts from docs/brand/personas/*.png. Run `bun run brand` to refresh.",
+      "export const AVATAR_PNG_BASE64 = {",
+      ...entries.map(([mode, entry]) => `  ${mode}: "${Buffer.from(entry.bytes).toString("base64")}",`),
+      "} as const",
+      "",
+    ].join("\n")
+    await Bun.write(avatarDataTarget, body)
+    return
+  }
+  const file = Bun.file(avatarDataTarget)
+  assert.ok(await file.exists(), "Missing packages/ocboom/src/avatar-data.ts (run bun run brand)")
+  const text = await file.text()
+  const parsed = new Map(
+    [...text.matchAll(/^\s+(clarify|deeper|ambitious|rage):\s+"([A-Za-z0-9+/=]+)",$/gm)].map(
+      (match) => [match[1], match[2]] as const,
+    ),
+  )
+  assert.equal(parsed.size, entries.length, "Stale src/avatar-data.ts (run bun run brand)")
+  // Compare decoded pixels, not compressed bytes: zlib output may differ across platforms and Bun versions.
+  for (const [mode, expected] of entries) {
+    const encoded = parsed.get(mode)
+    assert.ok(encoded, `Missing ${mode} in src/avatar-data.ts (run bun run brand)`)
+    const actual: PngImage = decodePng(new Uint8Array(Buffer.from(encoded, "base64")))
+    assert.equal(actual.width, expected.image.width, `Stale ${mode} avatar width in src/avatar-data.ts`)
+    assert.equal(actual.height, expected.image.height, `Stale ${mode} avatar height in src/avatar-data.ts`)
+    assert.ok(
+      Buffer.from(actual.data).equals(Buffer.from(expected.image.data)),
+      `Stale ${mode} avatar pixels in src/avatar-data.ts (run bun run brand)`,
+    )
+  }
+}
+
+// Circular portrait with a sleek top-lit metallic bezel ring so it reads cleanly on both light and dark GitHub themes.
+function circularAvatarSvg(base64Png: string, ring: { hi: string; mid: string; lo: string }) {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">` +
+    `<defs>` +
+    `<clipPath id="c"><circle cx="128" cy="128" r="115"/></clipPath>` +
+    `<linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${ring.hi}"/>` +
+    `<stop offset="48%" stop-color="${ring.mid}"/>` +
+    `<stop offset="100%" stop-color="${ring.lo}"/>` +
+    `</linearGradient>` +
+    `</defs>` +
+    `<circle cx="128" cy="128" r="124.5" fill="#0B0E14" fill-opacity="0.46"/>` +
+    `<circle cx="128" cy="128" r="119.5" fill="#0B0E14" stroke="url(#ring)" stroke-width="4.5"/>` +
+    `<image href="data:image/png;base64,${base64Png}" x="13" y="13" width="230" height="230" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice"/>` +
+    `<circle cx="128" cy="128" r="115.2" fill="none" stroke="#0B0E14" stroke-opacity="0.72" stroke-width="1.6"/>` +
+    `</svg>`
+  )
+}
 
 // The mark: a terminal chevron (`›`), an electric-amber boom spark (`✦`), and a subtle ghost glint.
 function glyph(ink = tile.ink, accent = tile.accent, ghost = tile.ghost) {
@@ -136,60 +288,6 @@ function spark(cx: number, cy: number, r: number, fill: string, waist = 0.08) {
   )
 }
 
-// Vector counterparts to the plugin's four boom emojis (✨, 🔥, 🚀, 🤬) on a shared 16-unit box
-// so both the lockup and social card match the real OpenCode TUI without relying on system emoji fonts.
-function modeIcon(
-  kind: keyof (typeof palette)["dark"]["modes"],
-  cx: number,
-  cy: number,
-  scale: number,
-  p: (typeof palette)["light"],
-  cutout: string,
-) {
-  if (kind === "clarify") {
-    const color = p.modes.clarify
-    return (
-      `<g transform="translate(${round(cx)} ${round(cy)}) scale(${scale})">` +
-      spark(-1.4, 1.0, 6.2, color, 0.08) +
-      spark(4.7, -4.5, 2.9, color, 0.1) +
-      spark(5.1, 4.7, 2.0, color, 0.12) +
-      "</g>"
-    )
-  }
-  if (kind === "deeper") {
-    return (
-      `<g transform="translate(${round(cx)} ${round(cy)}) scale(${scale})">` +
-      `<path d="M1.2 -8.2 C2.8 -4.4 6.8 -2.1 6.8 2.5 C6.8 6.4 3.8 8.6 0 8.6 C-3.9 8.6 -6.8 6.0 -6.8 2.1 C-6.8 -1.0 -5.0 -3.1 -3.4 -4.8 C-3.5 -3.0 -2.6 -2.0 -1.5 -1.7 C-2.0 -4.5 -0.6 -6.7 1.2 -8.2 Z" fill="${p.modes.deeper}"/>` +
-      `<path d="M0.4 -1.4 C1.5 0.5 3.1 1.7 3.1 3.9 C3.1 5.6 1.8 6.8 0 6.8 C-1.8 6.8 -3.0 5.6 -3.0 3.9 C-3.0 2.4 -1.9 1.3 -0.9 0.4 C-0.9 1.2 -0.4 1.7 0.2 1.8 C-0.1 0.5 0.1 -0.6 0.4 -1.4 Z" fill="${p.modes.clarify}"/>` +
-      "</g>"
-    )
-  }
-  if (kind === "unreal") {
-    return (
-      `<g transform="translate(${round(cx)} ${round(cy)}) scale(${scale}) rotate(45)">` +
-      `<path d="M0 -8.4 C3.4 -5.4 4.0 -1.0 3.2 4.0 L-3.2 4.0 C-4.0 -1.0 -3.4 -5.4 0 -8.4 Z" fill="${p.modes.unreal}"/>` +
-      `<path d="M-3.3 0.6 L-6.8 5.0 L-3.0 4.0 Z M3.3 0.6 L6.8 5.0 L3.0 4.0 Z" fill="${p.modes.unreal}"/>` +
-      `<circle cx="0" cy="-1.6" r="1.65" fill="${cutout}"/>` +
-      `<path d="M-2.0 4.6 L0 8.6 L2.0 4.6 Z" fill="${p.modes.deeper}"/>` +
-      "</g>"
-    )
-  }
-  return (
-    `<g transform="translate(${round(cx)} ${round(cy)}) scale(${scale})">` +
-    `<circle cx="0" cy="0" r="7.4" fill="${p.modes.rage}"/>` +
-    `<path d="M-4.6 -3.2 L-1.2 -1.2 M4.6 -3.2 L1.2 -1.2" fill="none" stroke="${cutout}" stroke-width="1.5" stroke-linecap="round"/>` +
-    `<circle cx="-2.6" cy="-0.5" r="1.05" fill="${cutout}"/>` +
-    `<circle cx="2.6" cy="-0.5" r="1.05" fill="${cutout}"/>` +
-    `<rect x="-4.8" y="1.8" width="9.6" height="3.1" rx="0.9" fill="${cutout}"/>` +
-    `<path d="M-2.7 2.6 V4.1 M0 2.6 V4.1 M2.7 2.6 V4.1" stroke="${p.modes.rage}" stroke-width="1.05" stroke-linecap="round"/>` +
-    "</g>"
-  )
-}
-
-function arrowGlyph(x: number, y: number, color: string) {
-  return `<path d="M${round(x)} ${round(y)} H${round(x + 14)} M${round(x + 9.5)} ${round(y - 4.4)} L${round(x + 14.5)} ${round(y)} L${round(x + 9.5)} ${round(y + 4.4)}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
-}
-
 function icon(fill: string, edge?: string) {
   const stroke = edge ? ` stroke="${edge}" stroke-width="1.5"` : ""
   return `<rect x="2" y="2" width="60" height="60" rx="15" fill="${fill}"${stroke}/>${glyph()}`
@@ -204,8 +302,8 @@ function monoIcon(color: string) {
 }
 
 function wordmarkSize() {
-  const box = fonts.bold.getPath("ocboom", 0, 0, 64).getBoundingBox()
-  return [Math.ceil(fonts.bold.getAdvanceWidth("ocboom", 64)), Math.ceil(-box.y1 + 10)] as const
+  const box = fonts.latinBold.getPath("ocboom", 0, 0, 64).getBoundingBox()
+  return [Math.ceil(fonts.latinBold.getAdvanceWidth("ocboom", 64)), Math.ceil(-box.y1 + 10)] as const
 }
 
 function blinkStyle() {
@@ -220,93 +318,65 @@ function blinkStyle() {
 }
 
 function wordmark(ink: string, x = 0, baseline = wordmarkSize()[1] - 4, size = 64) {
-  return text(fonts.bold, "ocboom", x, baseline, size, ink)
+  return textBold("ocboom", x, baseline, size, ink)
 }
 
-function lockup(p: (typeof palette)["light"], fill: string, edge?: string) {
+function lockup(p: (typeof palette)["light"], fill: string, lang: "en" | "zh", edge?: string) {
   const pillText = "OpenCode TUI"
-  const pillW = Math.ceil(fonts.bold.getAdvanceWidth(pillText, 12) + 24)
-  const pillX = 704 - pillW
+  const pillWidth = Math.ceil(measureBold(pillText, 12) + 24)
+  const pillX = 704 - pillWidth
 
-  const barY = 140
-  const barH = 124
-  const barCenterY = barY + barH / 2
-  const prefix = "› "
-  const lines = [
-    "fix the flaky checkout test, the",
-    "sleep thing, dont just bump the",
-    "timeout, other tests too? ",
-  ] as const
-  const trigger = "boom"
-  const x0 = 40
-  const xText = x0 + fonts.bold.getAdvanceWidth(prefix, 13)
-  const y1 = barCenterY - 18
-  const y2 = barCenterY + 4
-  const y3 = barCenterY + 26
-  const xBoom = xText + fonts.regular.getAdvanceWidth(lines[2], 13)
-  const xCursor = xBoom + fonts.bold.getAdvanceWidth(trigger, 13) + 3
-  const leftEnd = Math.max(
-    xText + fonts.regular.getAdvanceWidth(lines[0], 13),
-    xText + fonts.regular.getAdvanceWidth(lines[1], 13),
-    xCursor + 7,
-  )
+  const tagline = lang === "zh" ? TAGLINE_ZH : TAGLINE_EN
+  const descriptor = lang === "zh" ? DESCRIPTOR_ZH : DESCRIPTOR_EN
+  const chips =
+    lang === "zh"
+      ? [
+          { dot: p.chat, key: "2–3 字", label: "补全当前对话", cursor: false },
+          { dot: p.accent, key: "Ctrl+S", label: "零整理提示词库", cursor: false },
+          { dot: p.modes.swarm, key: "boom", label: "4 种草稿重写", cursor: true },
+        ]
+      : [
+          { dot: p.chat, key: "3 chars", label: "Chat autocomplete", cursor: false },
+          { dot: p.accent, key: "Ctrl+S", label: "Prompt library", cursor: false },
+          { dot: p.modes.swarm, key: "boom", label: "4 rewrite modes", cursor: true },
+        ]
 
-  const cardW = 320
-  const cardX = 692 - cardW
-  const cardY = barY + 10
-  const rowH = 26
-  const cardH = rowH * 4
-  const xArrow = (leftEnd + cardX - 14.5) / 2
-
-  const modes = [
-    ["clarify", "Clarify & structure", undefined],
-    ["deeper", "Deeper, not bigger", "@felixrieseberg"],
-    ["unreal", "Unreal, yet provable", "@poteto"],
-    ["rage", "Get back to work", "@xQc"],
-  ] as const
-
-  const rows = modes
-    .map(([kind, label, source], index) => {
-      const y = cardY + index * rowH
-      const divider =
-        index > 0 ? `<line x1="${cardX}" y1="${y}" x2="${cardX + cardW}" y2="${y}" stroke="${p.border}"/>` : ""
-      const attr = source
-        ? text(fonts.regular, source, cardX + cardW - 14 - fonts.regular.getAdvanceWidth(source, 11), y + 17, 11, p.attr)
-        : ""
+  const stripY = 128
+  const stripH = 38
+  const gap = 12
+  const chipW = (688 - gap * 2) / 3
+  const chipSvg = chips
+    .map((chip, index) => {
+      const x = round(16 + index * (chipW + gap))
+      const keyW = measureBold(chip.key, 12.2)
+      const labelW = measureRegular(chip.label, 12.2)
+      const cursorW = chip.cursor ? 9 : 0
+      const contentW = 14 + keyW + 8 + labelW + cursorW
+      const startX = x + (chipW - contentW) / 2
+      const keyX = startX + 14
+      const labelX = keyX + keyW + 8
+      const cursorX = labelX + labelW + 3
       return (
-        divider +
-        modeIcon(kind, cardX + 18, y + rowH / 2, 0.84, p, p.bg) +
-        text(fonts.bold, label, cardX + 34, y + 17.2, 12.2, p.ink) +
-        attr
+        `<rect x="${x}" y="${stripY}" width="${round(chipW)}" height="${stripH}" rx="10" fill="${p.surface}" stroke="${p.border}"/>` +
+        `<circle cx="${round(startX + 4)}" cy="${stripY + stripH / 2}" r="3.6" fill="${chip.dot}"/>` +
+        textBold(chip.key, keyX, stripY + 23.2, 12.2, chip.cursor ? p.accent : p.ink) +
+        textRegular(chip.label, labelX, stripY + 23.2, 12.2, p.muted) +
+        (chip.cursor
+          ? `<rect class="ocboom-cursor" x="${round(cursorX)}" y="${stripY + 12}" width="6" height="14" rx="1.4" fill="${p.accent}"/>`
+          : "")
       )
     })
     .join("")
 
   return (
     blinkStyle() +
-    "<defs>" +
-    `<clipPath id="lockup-modes"><rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="8"/></clipPath>` +
-    "</defs>" +
-    `<g transform="translate(16 14) scale(1.625)">${icon(fill, edge)}</g>` +
-    wordmark(p.ink, 142, 58, 56) +
-    `<rect x="${pillX}" y="22" width="${pillW}" height="28" rx="14" fill="${p.surface}" stroke="${p.border}"/>` +
-    text(fonts.bold, pillText, pillX + 12, 40, 12, p.muted) +
-    text(fonts.bold, TAGLINE, 144, 92, 23, p.ink) +
-    text(fonts.regular, DESCRIPTOR, 144, 118, 13.8, p.muted) +
-    `<rect x="16" y="${barY}" width="688" height="${barH}" rx="12" fill="${p.surface}" stroke="${p.border}"/>` +
-    `<rect x="27" y="${barCenterY - 30}" width="3.5" height="60" rx="1.75" fill="${p.accent}"/>` +
-    text(fonts.bold, prefix, x0, y1, 13, p.muted) +
-    text(fonts.regular, lines[0], xText, y1, 13, p.ink) +
-    text(fonts.regular, lines[1], xText, y2, 13, p.ink) +
-    text(fonts.regular, lines[2], xText, y3, 13, p.ink) +
-    text(fonts.bold, trigger, xBoom, y3, 13, p.accent) +
-    `<rect class="ocboom-cursor" x="${round(xCursor)}" y="${y3 - 11}" width="7" height="13.5" rx="1.5" fill="${p.accent}"/>` +
-    arrowGlyph(xArrow, barCenterY, p.muted) +
-    `<g clip-path="url(#lockup-modes)">` +
-    `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" fill="${p.bg}"/>` +
-    rows +
-    "</g>" +
-    `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="8" fill="none" stroke="${p.border}"/>`
+    `<g transform="translate(16 12) scale(1.5625)">${icon(fill, edge)}</g>` +
+    wordmark(p.ink, 138, 54, 54) +
+    `<rect x="${pillX}" y="18" width="${pillWidth}" height="28" rx="14" fill="${p.surface}" stroke="${p.border}"/>` +
+    textBold(pillText, pillX + 12, 36, 12, p.muted) +
+    textBold(tagline, 140, 86, lang === "zh" ? 23 : 22, p.ink) +
+    textRegular(descriptor, 140, 111, 13.2, p.muted) +
+    chipSvg
   )
 }
 
@@ -316,108 +386,104 @@ function social() {
     Array.from({ length: 22 }, (_, gy) => `<circle cx="${26 + gx * 28.5}" cy="${24 + gy * 28.5}" r="1" fill="${ui.dot}"/>`).join(""),
   ).join("")
 
-  const badge = (y: number, tag: string, tagColor: string, copy: string) => {
-    const w = 68
-    const tw = fonts.bold.getAdvanceWidth(tag, 12.5)
-    return (
-      `<rect x="68" y="${y - 20}" width="${w}" height="26" rx="6" fill="${p.surface}" stroke="${p.border}"/>` +
-      text(fonts.bold, tag, 68 + (w - tw) / 2, y - 3, 12.5, tagColor) +
-      text(fonts.regular, copy, 150, y - 2, 17, p.muted)
-    )
-  }
-
-  const modeRow = (
-    y: number,
-    kind: keyof (typeof palette)["dark"]["modes"],
-    title: string,
-    detail: string,
-    source: string | undefined,
-    selected: boolean,
-  ) => {
-    const fill = selected ? ui.selected : ui.popup
-    const rail = selected ? ui.focus : p.border
-    const titleX = 684
-    const detailX = 876
-    const sourceX = source ? 1176 - fonts.regular.getAdvanceWidth(source, 11.5) : 0
-    return (
-      `<rect x="646" y="${y}" width="546" height="44" fill="${fill}"/>` +
-      `<rect x="646" y="${y}" width="4" height="44" fill="${rail}"/>` +
-      modeIcon(kind, 666, y + 22, 0.98, p, fill) +
-      text(fonts.bold, title, titleX, y + 27, 13.5, p.ink) +
-      text(fonts.regular, detail, detailX, y + 27, 12, p.muted) +
-      (source ? text(fonts.regular, source, sourceX, y + 27, 11.5, selected ? p.ink : p.attr) : "")
-    )
-  }
-
   const cmd = "opencode plugin add @ocboom/opencode"
-  const statusPill = "Enter still sends"
-  const statusW = Math.ceil(fonts.bold.getAdvanceWidth(statusPill, 12) + 22)
-  const statusX = 1192 - statusW
+  const draftLine1 = "flight sim drops to 12 fps with 30 planes,"
+  const draftLine2 = "fix render loop & hitreg "
+  const boomX = 88 + measureRegular(draftLine2, 15)
+  const boomEndX = boomX + measureBold("boom", 15)
 
-  const draftLine2 = "thing, dont bump timeout, others? "
-  const boomX = 668 + fonts.regular.getAdvanceWidth(draftLine2, 13.5)
-  const boomEndX = boomX + fonts.bold.getAdvanceWidth("boom", 13.5)
+  const cardW = 286
+  const cardH = 244
+  const cardDefs =
+    `<linearGradient id="card-bg" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${ui.cardTop}"/>` +
+    `<stop offset="100%" stop-color="${ui.cardBottom}"/>` +
+    `</linearGradient>` +
+    PERSONAS.map((persona, index) => {
+      const col = index % 2
+      const row = Math.floor(index / 2)
+      const x = 626 + col * (cardW + 18)
+      const y = 58 + row * (cardH + 18)
+      const key = persona.key
+      return (
+        `<clipPath id="card-clip-${key}"><rect x="${x}" y="${y}" width="${cardW}" height="${cardH}" rx="16"/></clipPath>` +
+        `<linearGradient id="card-edge-${key}" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0%" stop-color="${persona.ring.mid}" stop-opacity="0.46"/>` +
+        `<stop offset="28%" stop-color="${ui.cardBorderTop}" stop-opacity="0.88"/>` +
+        `<stop offset="100%" stop-color="${ui.cardBorderBottom}" stop-opacity="0.95"/>` +
+        `</linearGradient>` +
+        `<linearGradient id="card-bar-${key}" x1="0" y1="0" x2="1" y2="0">` +
+        `<stop offset="0%" stop-color="${persona.ring.mid}" stop-opacity="0"/>` +
+        `<stop offset="20%" stop-color="${persona.ring.mid}" stop-opacity="0.72"/>` +
+        `<stop offset="50%" stop-color="${persona.ring.hi}" stop-opacity="1"/>` +
+        `<stop offset="80%" stop-color="${persona.ring.mid}" stop-opacity="0.72"/>` +
+        `<stop offset="100%" stop-color="${persona.ring.mid}" stop-opacity="0"/>` +
+        `</linearGradient>` +
+        `<radialGradient id="card-glow-${key}" cx="50%" cy="0%" r="72%" fx="50%" fy="0%">` +
+        `<stop offset="0%" stop-color="${persona.ring.mid}" stop-opacity="0.14"/>` +
+        `<stop offset="55%" stop-color="${persona.ring.mid}" stop-opacity="0.03"/>` +
+        `<stop offset="100%" stop-color="${persona.ring.mid}" stop-opacity="0"/>` +
+        `</radialGradient>`
+      )
+    }).join("")
+
+  const cards = PERSONAS.map((persona, index) => {
+    const col = index % 2
+    const row = Math.floor(index / 2)
+    const x = 626 + col * (cardW + 18)
+    const y = 58 + row * (cardH + 18)
+    const cx = x + cardW / 2
+    const avatarSize = 98
+    const handleW = measureBold(persona.handle, 12.5)
+    const pillW = Math.ceil(handleW + 24)
+    const pillX = cx - pillW / 2
+    const labelW = measureBold(persona.label, 16)
+    const detailW = measureRegular(persona.detail, 12.2)
+
+    return (
+      `<rect x="${x}" y="${y}" width="${cardW}" height="${cardH}" rx="16" fill="url(#card-bg)"/>` +
+      `<g clip-path="url(#card-clip-${persona.key})">` +
+      `<rect x="${x}" y="${y}" width="${cardW}" height="128" fill="url(#card-glow-${persona.key})"/>` +
+      `<rect x="${x + 22}" y="${y}" width="${cardW - 44}" height="2" rx="1" fill="url(#card-bar-${persona.key})"/>` +
+      `</g>` +
+      `<rect x="${x + 0.6}" y="${y + 0.6}" width="${cardW - 1.2}" height="${cardH - 1.2}" rx="15.4" fill="none" stroke="url(#card-edge-${persona.key})" stroke-width="1.2"/>` +
+      `<g opacity="0.72">${textBold(persona.index, x + 16, y + 25, 10.5, persona.ring.mid)}</g>` +
+      `<image href="data:image/png;base64,${circularAvatars.get(persona.key)!.embed}" x="${round(cx - avatarSize / 2)}" y="${y + 20}" width="${avatarSize}" height="${avatarSize}"/>` +
+      textBold(persona.label, cx - labelW / 2, y + 148, 16, p.ink) +
+      textRegular(persona.detail, cx - detailW / 2, y + 174, 12.2, p.muted) +
+      `<rect x="${round(pillX)}" y="${y + 194}" width="${pillW}" height="28" rx="14" fill="${ui.pillBg}" stroke="${persona.ring.mid}" stroke-opacity="0.28" stroke-width="1"/>` +
+      textBold(persona.handle, cx - handleW / 2, y + 212.5, 12.5, persona.handle === "ocboom" ? p.accent : p.attr)
+    )
+  }).join("")
+
+  const footerNote = "Preview dialog opens first · Enter still sends · @file kept"
+  const footerW = measureRegular(footerNote, 13)
 
   return (
-    "<defs>" +
-    `<clipPath id="popup-clip"><rect x="646" y="210" width="546" height="214" rx="8"/></clipPath>` +
-    `<clipPath id="composer-clip"><rect x="646" y="438" width="546" height="86" rx="8"/></clipPath>` +
-    "</defs>" +
+    `<defs>${cardDefs}</defs>` +
     `<rect width="1280" height="640" fill="${p.bg}"/>` +
     dots +
-    // Left column: identity, punchy headline, 3 superpowers, install chip.
-    `<g transform="translate(68 64) scale(1.375)">${icon(tile.dark, tile.edge)}</g>` +
-    wordmark(p.ink, 176, 132, 74) +
-    text(fonts.bold, "Lazy typing.", 68, 232, 52, p.ink) +
-    text(fonts.bold, "Lethal prompts.", 68, 294, 52, p.accent) +
-    text(fonts.regular, "Autocomplete & boom rewrites for OpenCode.", 70, 338, 18.5, p.muted) +
-    badge(406, "CHAT", ui.focus, "Snag paths, tables & code in 3 chars") +
-    badge(448, "VAULT", p.accent, "Drop saved prompts without retyping") +
-    badge(490, "BOOM", p.modes.deeper, "Detonate rough drafts into 4 modes") +
-    `<rect x="68" y="534" width="512" height="50" rx="10" fill="${p.surface}" stroke="${p.border}"/>` +
-    text(fonts.bold, "$", 88, 565, 17.5, p.accent) +
-    text(fonts.bold, cmd, 112, 565, 16.5, p.ink) +
-    // Right column: framed OpenCode TUI vector scene showing the 4 boom modes.
-    `<rect x="626" y="60" width="586" height="524" rx="18" fill="${ui.shell}" stroke="${ui.selectedBorder}" stroke-width="1.5"/>` +
-    `<circle cx="654" cy="84" r="5" fill="${tile.edge}"/>` +
-    `<circle cx="672" cy="84" r="5" fill="${tile.edge}"/>` +
-    `<circle cx="690" cy="84" r="5" fill="${tile.edge}"/>` +
-    text(fonts.bold, "OpenCode · TUI", 712, 89, 13.5, p.muted) +
-    `<rect x="${statusX}" y="71" width="${statusW}" height="26" rx="13" fill="${ui.selected}" stroke="${ui.selectedBorder}"/>` +
-    text(fonts.bold, statusPill, statusX + 11, 88, 12, ui.focus) +
-    `<line x1="627" y1="108" x2="1211" y2="108" stroke="${p.border}"/>` +
-    // Conversation turn above the popup.
-    `<rect x="646" y="126" width="3.5" height="32" rx="1.75" fill="${ui.focus}"/>` +
-    text(fonts.regular, "Why does checkout.spec.ts flake on CI?", 664, 147, 13.5, p.ink) +
-    text(fonts.regular, "Waits a fixed 500 ms for the payment mock.", 664, 184, 13.5, p.muted) +
-    // Floating ocboom boom menu, clipped cleanly to its rounded frame.
-    `<g clip-path="url(#popup-clip)">` +
-    `<rect x="646" y="210" width="546" height="214" fill="${ui.popup}"/>` +
-    modeRow(210, "clarify", "Clarify & structure", "Clean up draft, exact scope", undefined, false) +
-    modeRow(254, "deeper", "Deeper, not bigger", "Raw sources & proof", "@felixrieseberg", true) +
-    modeRow(298, "unreal", "Unreal, yet provable", "10x-100x leaps & tests", "@poteto", false) +
-    modeRow(342, "rage", "Get back to work", "Rage-boss & swarms", "@xQc", false) +
-    `<line x1="646" y1="386" x2="1192" y2="386" stroke="${p.border}"/>` +
-    `<rect x="646" y="386" width="4" height="38" fill="${p.border}"/>` +
-    text(fonts.bold, "enter", 662, 410, 12, p.ink) +
-    text(fonts.regular, "optimize", 706, 410, 12, p.muted) +
-    text(fonts.bold, "esc", 782, 410, 12, p.ink) +
-    text(fonts.regular, "close", 812, 410, 12, p.muted) +
-    text(fonts.regular, "2/4", 1152, 410, 12, p.muted) +
-    "</g>" +
-    `<rect x="646" y="210" width="546" height="214" rx="8" fill="none" stroke="${p.border}"/>` +
-    // Composer box below the popup.
-    `<g clip-path="url(#composer-clip)">` +
-    `<rect x="646" y="438" width="546" height="86" fill="${ui.composer}"/>` +
-    `<rect x="646" y="438" width="4" height="86" fill="${ui.focus}"/>` +
-    text(fonts.regular, "fix the flaky checkout test, the sleep", 668, 470, 13.5, p.ink) +
-    text(fonts.regular, draftLine2, 668, 496, 13.5, p.ink) +
-    text(fonts.bold, "boom", boomX, 496, 13.5, p.accent) +
-    `<rect x="${round(boomEndX + 3)}" y="483" width="7.5" height="16" rx="1.5" fill="${p.accent}"/>` +
-    "</g>" +
-    `<rect x="646" y="438" width="546" height="86" rx="8" fill="none" stroke="${p.border}"/>` +
-    // Reassurance strip inside terminal footer.
-    text(fonts.regular, "Preview dialog opens first · never auto-sent · @file kept", 648, 558, 12.5, p.muted)
+    // Left column: brand identity, bold headline, live boom trigger box, install chip.
+    `<g transform="translate(64 58) scale(1.375)">${icon(tile.dark, tile.edge)}</g>` +
+    wordmark(p.ink, 172, 126, 72) +
+    textBold("Lazy typing.", 64, 226, 54, p.ink) +
+    textBold("Lethal prompts.", 64, 290, 54, p.accent) +
+    textRegular("Autocomplete, prompt library & boom rewrites.", 66, 336, 17.5, p.muted) +
+    // Mini composer showing rough draft + boom trigger
+    `<rect x="64" y="376" width="514" height="106" rx="12" fill="${ui.shell}" stroke="${ui.cardBorder}" stroke-width="1.4"/>` +
+    `<rect x="64" y="376" width="4" height="106" rx="2" fill="${ui.focus}"/>` +
+    textBold("DRAFT + BOOM", 88, 402, 11, p.muted) +
+    textRegular(draftLine1, 88, 434, 15, p.ink) +
+    textRegular(draftLine2, 88, 460, 15, p.ink) +
+    textBold("boom", boomX, 460, 15, p.accent) +
+    `<rect x="${round(boomEndX + 3)}" y="446" width="8" height="17" rx="1.5" fill="${p.accent}"/>` +
+    // Install command bar
+    `<rect x="64" y="510" width="514" height="54" rx="12" fill="${p.surface}" stroke="${p.border}"/>` +
+    textBold("$", 86, 543, 18, p.accent) +
+    textBold(cmd, 110, 543, 16.5, p.ink) +
+    // Right column: 2x2 high-impact persona card grid
+    cards +
+    textRegular(footerNote, 626 + (590 - footerW) / 2, 602, 13, p.muted)
   )
 }
 
@@ -429,26 +495,26 @@ function svg(name: string, width: number, height: number, title: string, body: s
   }
 }
 
-function text(face: opentype.Font, value: string, x: number, y: number, size: number, fill: string) {
-  for (const ch of value) assert.ok(face.charToGlyphIndex(ch) > 0, `Missing glyph in brand font: ${JSON.stringify(ch)}`)
-  return `<path fill="${fill}" d="${face.getPath(value, x, y, size).toPathData(1)}"/>`
+function measureBold(value: string, size: number) {
+  return shapeRuns(value, size, fonts.latinBold, fonts.cjkBold).width
+}
+
+function measureRegular(value: string, size: number) {
+  return shapeRuns(value, size, fonts.latinRegular, fonts.cjkRegular).width
+}
+
+function textBold(value: string, x: number, y: number, size: number, fill: string) {
+  return runsToPath(shapeRuns(value, size, fonts.latinBold, fonts.cjkBold).runs, x, y, size, fill)
+}
+
+function textRegular(value: string, x: number, y: number, size: number, fill: string) {
+  return runsToPath(shapeRuns(value, size, fonts.latinRegular, fonts.cjkRegular).runs, x, y, size, fill)
 }
 
 function png(source: string, width: number) {
   return new Resvg(source, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false } })
     .render()
     .asPng()
-}
-
-async function font(weight: number) {
-  return opentype.parse(
-    await Bun.file(
-      path.join(
-        import.meta.dir,
-        `../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff`,
-      ),
-    ).arrayBuffer(),
-  )
 }
 
 function round(value: number) {
@@ -466,6 +532,7 @@ function requireContrast() {
       [p.attr, p.bg, 7] as const,
       [p.accent, p.bg, 4.5] as const,
       [p.accent, p.surface, 4.5] as const,
+      [p.chat, p.surface, 4.5] as const,
       ...Object.values(p.modes).map((color) => [color, p.bg, 4.5] as const),
     ]),
     ...[tile.light, tile.dark].flatMap((fill) => [
@@ -473,14 +540,12 @@ function requireContrast() {
       [tile.accent, fill, 4.5] as const,
       [tile.ghost, fill, 3] as const,
     ]),
-    [palette.dark.ink, ui.popup, 7] as const,
-    [palette.dark.ink, ui.selected, 7] as const,
-    [palette.dark.muted, ui.popup, 4.5] as const,
-    [palette.dark.muted, ui.selected, 4.5] as const,
-    [ui.focus, ui.selected, 4.5] as const,
-    [palette.dark.modes.deeper, ui.selected, 4.5] as const,
-    [palette.dark.modes.unreal, ui.popup, 4.5] as const,
-    [palette.dark.modes.rage, ui.popup, 4.5] as const,
+    [palette.dark.ink, ui.card, 7] as const,
+    [palette.dark.muted, ui.card, 4.5] as const,
+    [palette.dark.attr, ui.pillBg, 7] as const,
+    [palette.dark.accent, ui.pillBg, 4.5] as const,
+    [palette.dark.ink, ui.shell, 7] as const,
+    [palette.dark.accent, ui.shell, 4.5] as const,
   ]
   pairs.forEach(([fg, bg, minimum]) =>
     assert.ok(ratio(fg, bg) >= minimum, `${fg} on ${bg} is ${ratio(fg, bg).toFixed(2)}:1, below ${minimum}:1`),
@@ -497,5 +562,5 @@ function luminance(hex: string) {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * r! + 0.7152 * g! + 0.722 * b!
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 }
