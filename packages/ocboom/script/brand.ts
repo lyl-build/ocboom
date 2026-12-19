@@ -326,19 +326,43 @@ function lockup(p: (typeof palette)["light"], fill: string, lang: "en" | "zh", e
   const pillWidth = Math.ceil(measureBold(pillText, 12) + 24)
   const pillX = 704 - pillWidth
 
-  const tagline = lang === "zh" ? TAGLINE_ZH : TAGLINE_EN
+  const taglineParts =
+    lang === "zh"
+      ? (["少打字，", "写好词。"] as const)
+      : (["Lazy typing. ", "Lethal prompts."] as const)
+  const taglineSize = lang === "zh" ? 22.5 : 22
+  const firstTagW = measureBold(taglineParts[0], taglineSize)
   const descriptor = lang === "zh" ? DESCRIPTOR_ZH : DESCRIPTOR_EN
+  const isDark = p === palette.dark
+  const chipBgTop = isDark ? "#171E2C" : "#F1EFE8"
+  const chipBgBottom = isDark ? "#111622" : "#E7E4DA"
+  const chipEdgeTop = isDark ? "#34425C" : "#C9C4B6"
+  const chipEdgeBottom = isDark ? "#1E2738" : "#D8D4C8"
+  const modeDots = [p.modes.clarify, p.modes.deeper, p.modes.delusional, p.modes.swarm] as const
+
+  const defs =
+    `<defs>` +
+    `<linearGradient id="chip-bg" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${chipBgTop}"/>` +
+    `<stop offset="100%" stop-color="${chipBgBottom}"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="chip-edge" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${chipEdgeTop}"/>` +
+    `<stop offset="100%" stop-color="${chipEdgeBottom}"/>` +
+    `</linearGradient>` +
+    `</defs>`
+
   const chips =
     lang === "zh"
       ? [
-          { dot: p.chat, key: "2–3 字", label: "补全当前对话", cursor: false },
-          { dot: p.accent, key: "Ctrl+S", label: "收藏常用提示词", cursor: false },
-          { dot: p.modes.swarm, key: "boom", label: "4 种草稿重写", cursor: true },
+          { dots: [p.chat], key: "2–3字", label: "补全当前对话", boom: false },
+          { dots: [p.accent], key: "Ctrl+S", label: "收藏常用提示词", boom: false },
+          { dots: modeDots, key: "boom", label: "4种风格", boom: true },
         ]
       : [
-          { dot: p.chat, key: "3 chars", label: "Chat autocomplete", cursor: false },
-          { dot: p.accent, key: "Ctrl+S", label: "Prompt library", cursor: false },
-          { dot: p.modes.swarm, key: "boom", label: "4 rewrite modes", cursor: true },
+          { dots: [p.chat], key: "3 chars", label: "Chat autocomplete", boom: false },
+          { dots: [p.accent], key: "Ctrl+S", label: "Save & reuse", boom: false },
+          { dots: modeDots, key: "boom", label: "4 styles", boom: true },
         ]
 
   const stripY = 128
@@ -348,34 +372,48 @@ function lockup(p: (typeof palette)["light"], fill: string, lang: "en" | "zh", e
   const chipSvg = chips
     .map((chip, index) => {
       const x = round(16 + index * (chipW + gap))
+      const dotR = chip.dots.length > 1 ? 2.5 : 3.5
+      const dotStep = 7.4
+      const dotsW = chip.dots.length > 1 ? (chip.dots.length - 1) * dotStep + dotR * 2 : dotR * 2
+      const dotGap = chip.dots.length > 1 ? 8 : 7
       const keyW = measureBold(chip.key, 12.2)
+      const cursorGap = chip.boom ? 2.2 : 0
+      const cursorW = chip.boom ? 5.6 : 0
+      const labelGap = 8
       const labelW = measureRegular(chip.label, 12.2)
-      const cursorW = chip.cursor ? 9 : 0
-      const contentW = 14 + keyW + 8 + labelW + cursorW
+      const contentW = dotsW + dotGap + keyW + cursorGap + cursorW + labelGap + labelW
       const startX = x + (chipW - contentW) / 2
-      const keyX = startX + 14
-      const labelX = keyX + keyW + 8
-      const cursorX = labelX + labelW + 3
+      const keyX = startX + dotsW + dotGap
+      const cursorX = keyX + keyW + cursorGap
+      const labelX = cursorX + cursorW + labelGap
+      const dotsSvg = chip.dots
+        .map(
+          (dot, dotIndex) =>
+            `<circle cx="${round(startX + dotR + dotIndex * dotStep)}" cy="${stripY + stripH / 2}" r="${dotR}" fill="${dot}"/>`,
+        )
+        .join("")
       return (
-        `<rect x="${x}" y="${stripY}" width="${round(chipW)}" height="${stripH}" rx="10" fill="${p.surface}" stroke="${p.border}"/>` +
-        `<circle cx="${round(startX + 4)}" cy="${stripY + stripH / 2}" r="3.6" fill="${chip.dot}"/>` +
-        textBold(chip.key, keyX, stripY + 23.2, 12.2, chip.cursor ? p.accent : p.ink) +
-        textRegular(chip.label, labelX, stripY + 23.2, 12.2, p.muted) +
-        (chip.cursor
-          ? `<rect class="ocboom-cursor" x="${round(cursorX)}" y="${stripY + 12}" width="6" height="14" rx="1.4" fill="${p.accent}"/>`
-          : "")
+        `<rect x="${x}" y="${stripY}" width="${round(chipW)}" height="${stripH}" rx="10" fill="url(#chip-bg)" stroke="url(#chip-edge)"/>` +
+        dotsSvg +
+        textBold(chip.key, keyX, stripY + 23.2, 12.2, chip.boom ? p.accent : p.ink) +
+        (chip.boom
+          ? `<rect class="ocboom-cursor" x="${round(cursorX)}" y="${stripY + 12}" width="${cursorW}" height="14" rx="1.4" fill="${p.accent}"/>`
+          : "") +
+        textRegular(chip.label, labelX, stripY + 23.2, 12.2, p.muted)
       )
     })
     .join("")
 
   return (
     blinkStyle() +
+    defs +
     `<g transform="translate(16 12) scale(1.5625)">${icon(fill, edge)}</g>` +
     wordmark(p.ink, 138, 54, 54) +
-    `<rect x="${pillX}" y="18" width="${pillWidth}" height="28" rx="14" fill="${p.surface}" stroke="${p.border}"/>` +
+    `<rect x="${pillX}" y="18" width="${pillWidth}" height="28" rx="14" fill="url(#chip-bg)" stroke="url(#chip-edge)"/>` +
     textBold(pillText, pillX + 12, 36, 12, p.muted) +
-    textBold(tagline, 140, 86, lang === "zh" ? 23 : 22, p.ink) +
-    textRegular(descriptor, 140, 111, 13.2, p.muted) +
+    textBold(taglineParts[0], 140, 87, taglineSize, p.ink) +
+    textBold(taglineParts[1], 140 + firstTagW, 87, taglineSize, p.accent) +
+    textRegular(descriptor, 140, 111, lang === "zh" ? 13 : 13.2, p.muted) +
     chipSvg
   )
 }
@@ -395,10 +433,28 @@ function social() {
   const cardW = 286
   const cardH = 244
   const cardDefs =
+    `<radialGradient id="bg-warm" cx="22%" cy="30%" r="44%">` +
+    `<stop offset="0%" stop-color="${p.accent}" stop-opacity="0.06"/>` +
+    `<stop offset="100%" stop-color="${p.accent}" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    `<radialGradient id="bg-cool" cx="75%" cy="48%" r="46%">` +
+    `<stop offset="0%" stop-color="${ui.focus}" stop-opacity="0.055"/>` +
+    `<stop offset="100%" stop-color="${ui.focus}" stop-opacity="0"/>` +
+    `</radialGradient>` +
     `<linearGradient id="card-bg" x1="0" y1="0" x2="0" y2="1">` +
     `<stop offset="0%" stop-color="${ui.cardTop}"/>` +
     `<stop offset="100%" stop-color="${ui.cardBottom}"/>` +
     `</linearGradient>` +
+    `<linearGradient id="panel-edge" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${ui.cardBorderTop}" stop-opacity="0.92"/>` +
+    `<stop offset="100%" stop-color="${ui.cardBorderBottom}" stop-opacity="0.95"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="cmd-edge" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${p.accent}" stop-opacity="0.34"/>` +
+    `<stop offset="32%" stop-color="${ui.cardBorderTop}" stop-opacity="0.88"/>` +
+    `<stop offset="100%" stop-color="${ui.cardBorderBottom}" stop-opacity="0.95"/>` +
+    `</linearGradient>` +
+    `<clipPath id="composer-clip"><rect x="64" y="376" width="514" height="106" rx="12"/></clipPath>` +
     PERSONAS.map((persona, index) => {
       const col = index % 2
       const row = Math.floor(index / 2)
@@ -456,12 +512,17 @@ function social() {
     )
   }).join("")
 
+  const leftNote = "OpenCode ≥ 2.3 TUI · Uses your active model · MIT"
   const footerNote = "Preview dialog opens first · Enter still sends · @file kept"
   const footerW = measureRegular(footerNote, 13)
+  const bridgeLabel = "→ 4 styles"
+  const bridgeW = measureBold(bridgeLabel, 11)
 
   return (
     `<defs>${cardDefs}</defs>` +
     `<rect width="1280" height="640" fill="${p.bg}"/>` +
+    `<rect width="1280" height="640" fill="url(#bg-warm)"/>` +
+    `<rect width="1280" height="640" fill="url(#bg-cool)"/>` +
     dots +
     // Left column: brand identity, bold headline, live boom trigger box, install chip.
     `<g transform="translate(64 58) scale(1.375)">${icon(tile.dark, tile.edge)}</g>` +
@@ -469,18 +530,24 @@ function social() {
     textBold("Lazy typing.", 64, 226, 54, p.ink) +
     textBold("Lethal prompts.", 64, 290, 54, p.accent) +
     textRegular("Autocomplete, prompt library & boom rewrites.", 66, 336, 17.5, p.muted) +
-    // Mini composer showing rough draft + boom trigger
-    `<rect x="64" y="376" width="514" height="106" rx="12" fill="${ui.shell}" stroke="${ui.cardBorder}" stroke-width="1.4"/>` +
-    `<rect x="64" y="376" width="4" height="106" rx="2" fill="${ui.focus}"/>` +
+    // Mini composer showing rough draft + boom trigger with clipped focus rail
+    `<rect x="64" y="376" width="514" height="106" rx="12" fill="url(#card-bg)"/>` +
+    `<g clip-path="url(#composer-clip)">` +
+    `<rect x="64" y="376" width="4" height="106" fill="${ui.focus}"/>` +
+    `</g>` +
+    `<rect x="64.6" y="376.6" width="512.8" height="104.8" rx="11.4" fill="none" stroke="url(#panel-edge)" stroke-width="1.2"/>` +
     textBold("DRAFT + BOOM", 88, 402, 11, p.muted) +
+    `<g opacity="0.82">${textBold(bridgeLabel, 558 - bridgeW, 402, 11, p.accent)}</g>` +
     textRegular(draftLine1, 88, 434, 15, p.ink) +
     textRegular(draftLine2, 88, 460, 15, p.ink) +
     textBold("boom", boomX, 460, 15, p.accent) +
     `<rect x="${round(boomEndX + 3)}" y="446" width="8" height="17" rx="1.5" fill="${p.accent}"/>` +
-    // Install command bar
-    `<rect x="64" y="510" width="514" height="54" rx="12" fill="${p.surface}" stroke="${p.border}"/>` +
+    // Install command bar matching the elevated card border system
+    `<rect x="64" y="510" width="514" height="54" rx="12" fill="url(#card-bg)"/>` +
+    `<rect x="64.6" y="510.6" width="512.8" height="52.8" rx="11.4" fill="none" stroke="url(#cmd-edge)" stroke-width="1.2"/>` +
     textBold("$", 86, 543, 18, p.accent) +
     textBold(cmd, 110, 543, 16.5, p.ink) +
+    textRegular(leftNote, 66, 602, 13, p.muted) +
     // Right column: 2x2 high-impact persona card grid
     cards +
     textRegular(footerNote, 626 + (590 - footerW) / 2, 602, 13, p.muted)

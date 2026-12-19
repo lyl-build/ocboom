@@ -10,12 +10,20 @@ import { decodeApng, decodePng, encodeApng } from "./png.ts"
 const SHELL_TOP = 80 // frame-screenshots.ts MARGIN: everything from this row down is the framed screenshot
 const DELAYS = [3500, 4000, 3000, 3000]
 const SCENES = [
-  { name: "optimize", en: "Append boom · pick a rewrite mode", zh: "末尾加 boom · 四种模式一键重写" },
-  { name: "optimize-preview", en: "Switch modes & preview · never auto-sent", zh: "弹窗内切模式预览 · 绝不自动发送" },
-  { name: "conversation", en: "Type 3 chars · snag paths & code from chat", zh: "敲两三个字 · 补全对话里的路径与代码" },
-  { name: "library", en: "Type 3 chars · drop a saved prompt", zh: "敲两三个字 · 整段拉出常用提示词" },
+  { name: "optimize", en: "Append boom · pick a rewrite style", zh: "末尾加 boom · 选一种重写风格" },
+  { name: "optimize-preview", en: "Tab to compare · preview before replacing", zh: "弹窗按 Tab 对比 · 预览确认不自动发送" },
+  { name: "conversation", en: "Type 3 chars · complete paths & code from chat", zh: "敲两三个字 · 补全对话里的路径与代码" },
+  { name: "library", en: "Type 3 chars · reuse a saved prompt", zh: "敲两三个字 · 拉出收藏的常用提示词" },
 ]
-const color = { pill: "#0E1116", edge: "#2A303B", text: "#F6F5F1", dot: "#5B616B", active: "#F5A524" }
+const color = {
+  pillTop: "#161D2B",
+  pillBottom: "#0E1116",
+  edgeTop: "#364560",
+  edgeBottom: "#1C2434",
+  text: "#F6F5F1",
+  dot: "#5B616B",
+  active: "#F5A524",
+}
 
 const root = path.resolve(import.meta.dir, "../../..")
 const fonts = await loadFonts()
@@ -36,24 +44,39 @@ for (const language of ["en", "zh"] as const) {
 }
 
 function pill(width: number, height: number, active: number, caption: string) {
-  const size = 17
+  const size = 16.5
   const shaped = shapeRuns(caption, size, fonts.latinBold, fonts.cjkBold)
-  const dots = SCENES.map((_, index) => index)
-  const inner = dots.length * 14 - 6 + 18 + shaped.width
-  const pillWidth = Math.round(inner + 44)
+  const dotD = 7
+  const activeW = 18
+  const dotGap = 7
+  const dotsW = (SCENES.length - 1) * dotD + activeW + (SCENES.length - 1) * dotGap
+  const inner = dotsW + 16 + shaped.width
+  const pillWidth = Math.round(inner + 42)
   const x = Math.round((width - pillWidth) / 2)
   const y = 20
-  const textX = x + 22 + dots.length * 14 - 6 + 18
+  const dotsSvg = SCENES.map((_, index) => {
+    const isActive = index === active
+    const itemX = x + 21 + index * (dotD + dotGap) + (index > active ? activeW - dotD : 0)
+    return isActive
+      ? `<rect x="${itemX}" y="${y + 16.5}" width="${activeW}" height="${dotD}" rx="3.5" fill="${color.active}"/>`
+      : `<circle cx="${itemX + dotD / 2}" cy="${y + 20}" r="${dotD / 2}" fill="${color.dot}"/>`
+  }).join("")
+  const textX = x + 21 + dotsW + 16
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${pillWidth - 1}" height="39" rx="19.5" fill="${color.pill}" stroke="${color.edge}"/>` +
-    dots
-      .map(
-        (index) =>
-          `<circle cx="${x + 26 + index * 14}" cy="${y + 20}" r="4" fill="${index === active ? color.active : color.dot}"/>`,
-      )
-      .join("") +
-    runsToPath(shaped.runs, textX, y + 26, size, color.text) +
+    `<defs>` +
+    `<linearGradient id="pill-bg" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${color.pillTop}"/>` +
+    `<stop offset="100%" stop-color="${color.pillBottom}"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="pill-edge" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${color.edgeTop}"/>` +
+    `<stop offset="100%" stop-color="${color.edgeBottom}"/>` +
+    `</linearGradient>` +
+    `</defs>` +
+    `<rect x="${x + 0.6}" y="${y + 0.6}" width="${pillWidth - 1.2}" height="38.8" rx="19.4" fill="url(#pill-bg)" stroke="url(#pill-edge)" stroke-width="1.2"/>` +
+    dotsSvg +
+    runsToPath(shaped.runs, textX, y + 25.8, size, color.text) +
     "</svg>"
   )
 }
