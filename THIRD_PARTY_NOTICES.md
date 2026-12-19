@@ -101,9 +101,9 @@ THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRE
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## JetBrains Mono (brand artwork only)
+## JetBrains Mono (brand artwork and demo captions only)
 
-The SVG and PNG files in `docs/brand` contain outlined glyphs from JetBrains Mono, generated at build time by `script/brand.ts`. The font is not part of the plugin distribution. [Project source](https://github.com/JetBrains/JetBrainsMono).
+The SVG and PNG files in `docs/brand` and the demo animations in `docs/demo-{en,zh}.png` contain outlined glyphs from JetBrains Mono, generated at build time by `script/brand.ts` and `script/demo.ts`. The font is not part of the plugin distribution. [Project source](https://github.com/JetBrains/JetBrainsMono).
 
 ```text
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
@@ -201,9 +201,9 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## Noto Sans SC (demo captions only)
+## Noto Sans SC (brand artwork and demo captions only)
 
-The Chinese captions in `docs/demo-zh.png` contain outlined glyphs from Noto Sans SC, generated at build time by `script/demo.ts`. The font is not part of the plugin distribution. [Project source](https://github.com/notofonts/noto-cjk).
+The Chinese README lockups in `docs/brand/lockup-zh-{light,dark}.svg` and Chinese captions in `docs/demo-zh.png` contain outlined glyphs from Noto Sans SC, generated at build time by `script/brand.ts` and `script/demo.ts`. The font is not part of the plugin distribution. [Project source](https://github.com/notofonts/noto-cjk).
 
 ```text
 Copyright Google Inc.
