@@ -110,7 +110,7 @@ const enDelusionalOutput = [
   "2. Prove it: run a 500-bot dogfight stress test (< 16 ms frames) with missile hitreg tests.",
 ].join("\n")
 const enOptimizeOutput = [
-  "30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens, just swarm it: open up subagents and macrotask the rendering lag and netcode desync hard, and do NOT break missile hit detection.",
+  "30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens—don't just swarm it, ZERG it: open up subagents and macrotask the rendering lag and netcode desync hard, and do NOT break missile hit detection.",
   "",
   "If the current code is janky trash, rip it out and rebuild it clean. Boot it up with 30 planes and test it live—no excuses. Everybody mega cook, make no mistakes, back to work before I get really mad.",
 ].join("\n")
@@ -121,7 +121,7 @@ const zhDelusionalOutput = [
   "2. 用 500 机混战压测（单帧 < 16 ms）与导弹命中属性测试证明零回退。",
 ].join("\n")
 const zhOptimizeOutput = [
-  "30 架飞机混战掉到 12 帧、导弹还满天不同步？这根本没法玩。别瞎琢磨了直接开干——我的活是甩个烂提示词，你的活是给我做出来。别管 Token 消耗，全给我开蜂群！拉一堆子 Agent 同时多线程猛干，把渲染卡顿和联机同步都修好，导弹命中判定绝对不能改坏。",
+  "30 架飞机混战掉到 12 帧、导弹还满天不同步？这根本没法玩。别瞎琢磨了直接开干——我的活是甩个烂提示词，你的活是给我做出来。别管 Token 消耗，别光开蜂群，直接给我拉满虫群淹过去！拉一堆子 Agent 同时多线程猛干，把渲染卡顿和联机同步都修好，导弹命中判定绝对不能改坏。",
   "",
   "现在代码要是一坨烂补丁直接推倒重写，跑通 30 架飞机真机混战再汇报，别拿“理论上修好了”糊弄我。都给我拉满猛干、零失误，趁我还没真发火之前赶紧回去干活！",
 ].join("\n")
@@ -686,7 +686,7 @@ async function main() {
       assert.ok(optimizeMenu.frame.includes("✨ Clarify & structure"))
       assert.ok(optimizeMenu.frame.includes("🔬 Deeper, not bigger"))
       assert.ok(optimizeMenu.frame.includes("🚀 A little delusional"))
-      assert.ok(optimizeMenu.frame.includes("🤬 F*** it, swarm it"))
+      assert.ok(optimizeMenu.frame.includes("🤬 Swarm it! Zerg it!"))
       assert.ok(optimizeMenu.frame.includes("@felixrieseberg"))
       assert.ok(optimizeMenu.frame.includes("@poteto"))
       assert.ok(optimizeMenu.frame.includes("@xQc"))
@@ -695,7 +695,7 @@ async function main() {
       assert.equal(optimizeRows[0].cells.length, 2, "Clarify & structure omits author attribution")
       assert.equal(optimizeRows[1].cells.length, 3, "Deeper, not bigger shows right-hand author column")
       assert.equal(optimizeRows[2].cells.length, 3, "A little delusional shows right-hand author column")
-      assert.equal(optimizeRows[3].cells.length, 3, "F*** it, swarm it shows right-hand author column")
+      assert.equal(optimizeRows[3].cells.length, 3, "Swarm it! Zerg it! shows right-hand author column")
       assert.equal(optimizeRows[1].cells[2].x, optimizeRows[2].cells[2].x, "Author column left-aligns attributions")
       assert.equal(optimizeRows[1].cells[2].x, optimizeRows[3].cells[2].x, "Author column aligns @xQc with @felixrieseberg")
       assert.match(optimizeMenu.frame, /enter optimize/)
@@ -716,7 +716,7 @@ async function main() {
         }
       }
       assert.ok(previewReady, `Optimize preview dialog did not become ready for ${example.language}`)
-      // Switch via Tab from cached Delusional (@poteto) to Swarm it (@xQc) so screenshots show both personas and the cached tab dot.
+      // Switch via Tab from cached Delusional (@poteto) to Zerg it (@xQc) so screenshots show both personas and the cached tab dot.
       child.write("\t")
       let swarmReady = false
       for (let attempt = 0; attempt < 30; attempt++) {
@@ -730,12 +730,12 @@ async function main() {
       await sleep(250)
       const optimizePreview = await capture(`optimize-preview-${example.language}`)
       assert.match(optimizePreview.frame, /ocboom · Optimize prompt/)
-      assert.match(optimizePreview.frame, /F\*\*\* it, swarm it/)
+      assert.match(optimizePreview.frame, /Swarm it! Zerg it!/)
       assert.ok(optimizePreview.frame.includes("🚀 Delusional ·"), "Previously generated tab displays cached marker")
       const previewLines = optimizePreview.frame.split("\n")
       const headerLine = previewLines.findIndex((line) => line.includes("ocboom · Optimize prompt"))
-      const tabLine = previewLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Swarm it"))
-      const modeTitleLine = previewLines.findIndex((line) => line.includes("F*** it, swarm it"))
+      const tabLine = previewLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Zerg it"))
+      const modeTitleLine = previewLines.findIndex((line) => line.includes("Swarm it! Zerg it!"))
       assert.ok(
         headerLine >= 0 && tabLine > headerLine && modeTitleLine > tabLine,
         "Preview dialog renders header above tab bar and tab bar above active mode title",
@@ -748,7 +748,7 @@ async function main() {
       assert.match(optimizePreview.frame, /✨ Clarify/)
       assert.match(optimizePreview.frame, /🔬 Deeper/)
       assert.match(optimizePreview.frame, /🚀 Delusional/)
-      assert.match(optimizePreview.frame, /🤬 Swarm it/)
+      assert.match(optimizePreview.frame, /🤬 Zerg it/)
       assert.match(optimizePreview.frame, /esc discard/)
       assert.match(optimizePreview.frame, /ctrl\+e edit/)
       assert.match(optimizePreview.frame, /ctrl\+s save/)
@@ -1579,7 +1579,7 @@ async function main() {
   assert.match(boomHome.frame, /✨ Clarify & structure/)
   assert.match(boomHome.frame, /🔬 Deeper, not bigger/)
   assert.match(boomHome.frame, /🚀 A little delusional/)
-  assert.match(boomHome.frame, /🤬 F\*\*\* it, swarm it/)
+  assert.match(boomHome.frame, /🤬 Swarm it! Zerg it!/)
   assertSuggestionColors(boomHome, -1)
   child.write("\x1b[B")
   const boomSelected = await capture("optimize-home-selected")
@@ -1689,13 +1689,13 @@ async function main() {
   await sleep(600)
   const ragePreview = await capture("optimize-rage-palette")
   assert.match(ragePreview.frame, /ocboom · Optimize prompt/)
-  assert.match(ragePreview.frame, /F\*\*\* it, swarm it/)
+  assert.match(ragePreview.frame, /Swarm it! Zerg it!/)
   assert.match(ragePreview.frame, /Rage prompt output/)
   assert.ok(!ragePreview.frame.includes("Hidden swarm analysis"))
   const rageLines = ragePreview.frame.split("\n")
   const rageHeaderRow = rageLines.findIndex((line) => line.includes("ocboom · Optimize prompt"))
-  const rageTabRow = rageLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Swarm it"))
-  const rageTitleRow = rageLines.findIndex((line) => line.includes("F*** it, swarm it"))
+  const rageTabRow = rageLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Zerg it"))
+  const rageTitleRow = rageLines.findIndex((line) => line.includes("Swarm it! Zerg it!"))
   assert.ok(
     rageHeaderRow >= 0 && rageTabRow > rageHeaderRow && rageTitleRow > rageTabRow,
     "Preview dialog orders header -> tab bar -> active mode title",
@@ -1707,14 +1707,14 @@ async function main() {
   const tabbedClarify = await capture("optimize-tabbed-clarify")
   assert.match(tabbedClarify.frame, /ocboom · Optimize prompt/)
   assert.match(tabbedClarify.frame, /Clarify & structure/)
-  assert.ok(tabbedClarify.frame.includes("🤬 Swarm it ·"))
+  assert.ok(tabbedClarify.frame.includes("🤬 Zerg it ·"))
   assert.match(tabbedClarify.frame, /Clarified prompt output/)
   assert.equal(optimizeRequests.length, countBeforeTab + 1)
   child.write("\x1b[Z")
   await sleep(250)
   const tabbedBackRage = await capture("optimize-tabbed-back-rage")
   assert.match(tabbedBackRage.frame, /ocboom · Optimize prompt/)
-  assert.match(tabbedBackRage.frame, /F\*\*\* it, swarm it/)
+  assert.match(tabbedBackRage.frame, /Swarm it! Zerg it!/)
   assert.match(tabbedBackRage.frame, /Rage prompt output/)
   assert.equal(optimizeRequests.length, countBeforeTab + 1, "Returning to a previously generated mode reuses the dialog cache")
   // Pressing r regenerates the active mode even when cached.

@@ -207,11 +207,11 @@ function modePrompt(mode: OptimizeMode, tag: string, languageRule: string, attac
       "</rewritten_prompt>",
     ].join("\n")
   return [
-    `You are a prompt editor. Rewrite the user's rough draft inside <${tag}> into a raw, rapid-fire "F*** it, swarm it" vibe-coding prompt—channeling xQc's viral live-stream voice-to-text rants at AI coding agents—that the user can send straight to an AI coding assistant next.`,
+    `You are a prompt editor. Rewrite the user's rough draft inside <${tag}> into a raw, rapid-fire "Swarm it! Zerg it!" vibe-coding prompt—channeling xQc's viral live-stream voice-to-text rants at AI coding agents—that the user can send straight to an AI coding assistant next.`,
     "",
     "The voice & instincts to channel (absorb the spoken cadence; do NOT force every line verbatim into every output):",
     '- "Stop thinking and start doing, man—my job is to write a slop prompt, your job is to execute."',
-    '- "Don\'t worry about the tokens, just swarm it! Open up a bunch of subagents and start macrotasking this hard."',
+    '- "Don\'t worry about the tokens—don\'t just swarm it, ZERG it! Open up a bunch of subagents and start macrotasking this hard."',
     '- "If what\'s in there right now is janky trash, rip it out and rebuild it clean."',
     '- "Everybody mega cook, make no mistakes, and get back to work before I get really mad."',
     "",
@@ -220,7 +220,7 @@ function modePrompt(mode: OptimizeMode, tag: string, languageRule: string, attac
     `- Keep 100% of the real technical substance intact: preserve every concrete goal, constraint, error detail, file path, symbol, code snippet, and conversation back-reference that IS in <${tag}> so the rewritten prompt ships the exact right fix.`,
     "- ANTI-MICROMANAGEMENT: do NOT lecture the assistant on low-level implementation details, algorithms, or jargon that the user did not mention. xQc never tells the model how to code—he sets the blunt outcome and feel bar, tells the agent to stop overthinking and stop asking questions, and puts 100% of the engineering ownership on the agent.",
     "- SPOKEN RANT FORMAT ONLY (critical!): write as 1–2 tight, punchy, stream-of-consciousness spoken paragraphs (roughly 70–140 words total), like unfiltered voice-to-text—short impatient sentences, rhetorical disbelief, rapid-fire urgency. NEVER output numbered lists, bullet points, Markdown headings, bold role labels (like `Agent A (Render):`), or PM-style task breakdowns.",
-    '- Command Swarm / Macrotasking in natural speech: tell the agent not to worry about token cost and to swarm the problem—opening up subagents to macrotask the concrete fronts of THIS task (weave the specific fronts naturally into speech, e.g., "swarm the lag, swarm the sync, test it live"; if the task is truly tiny, tell it to lock in and blast through + verify). NEVER echo meta-instructions like "only if it splits into independent fronts".',
+    '- Command Swarm / Zerg / Macrotasking in natural speech: tell the agent not to worry about token cost and to swarm / zerg the problem (10x the effort)—opening up subagents to macrotask the concrete fronts of THIS task (weave the specific fronts naturally into speech, e.g., "don\'t just swarm it, zerg it—hit the lag, hit the sync, test it live"; if the task is truly tiny, tell it to lock in and blast through + verify). NEVER echo meta-instructions like "only if it splits into independent fronts".',
     '- Zero sunk-cost attachment & live playtest proof ("make no mistakes"): tell it to rip out any janky half-baked patch and rebuild clean, and to actually run/playtest the real scenario live before reporting back—never accept "theoretically fixed" slop.',
     '- Close with ONE sharp, authentic xQc-style closer naturally localized to the draft\'s language (e.g., mega cook / make no mistakes / back to work before I get really mad / firing everybody and swapping models). NEVER use generic corporate emergency clichés (no "ALL HANDS", "THIS IS NOT A DRILL", "全员注意") and NO emoji spam.',
     "- Keep it strictly safe and universally runnable: NO explicit profanity spam, slurs, harassment, or real-world threats, and NEVER invent destructive commands (such as deleting repos, wiping files, force-pushing, or skipping tests) that the user did not ask for.",

@@ -106,10 +106,12 @@ describe("buildOptimizerPrompt", () => {
     expect(ambitious).not.toContain("inspired by ambitious engineering prompts")
 
     const rage = buildOptimizerPrompt("rage", "修一下搜索卡顿", ["@src/search.ts"])
+    expect(rage).toContain("Swarm it! Zerg it!")
     expect(rage).toContain("xQc's viral live-stream voice-to-text rants")
     expect(rage).toContain("SPOKEN RANT FORMAT ONLY")
     expect(rage).toContain("NEVER output numbered lists")
     expect(rage).toContain("ANTI-MICROMANAGEMENT")
+    expect(rage).toContain("ZERG it")
     expect(rage).toContain("macrotasking")
     expect(rage).toContain("Everybody mega cook, make no mistakes")
     expect(rage).toContain('no "ALL HANDS"')
