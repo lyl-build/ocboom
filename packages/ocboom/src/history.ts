@@ -1,14 +1,15 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
-import { extract } from "./extract"
+import { extractConversation } from "./extract"
 import type { Entry } from "./search"
 
 type Message = ReturnType<Context["data"]["session"]["message"]["list"]>[number]
 export type HistoryStatus = "loading" | "ready" | "failed"
 
 export function conversation(message: Message): Entry[] {
-  return extract(messageText(message)).map((text, index) => ({
-    text,
+  return extractConversation(messageText(message)).map((fragment, index) => ({
+    text: fragment.text,
+    tier: fragment.tier,
     id: `${message.id}:${index}`,
     saved: false,
     time: message.time.created,

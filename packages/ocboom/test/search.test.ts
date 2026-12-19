@@ -74,7 +74,7 @@ test("phrase coverage precedes word-only matches and recency", () => {
 })
 
 test.each([
-  ["İabc", "abc", "abc"],
+  ["İabc next", "abc", "abc next"],
   ["ＡＢＣ remainder", "abc", "ＡＢＣ remainder"],
   ["Cafe\u0301 next", "é", "e\u0301 next"],
   ["ﬃ next", "fi", "ﬃ next"],
@@ -122,6 +122,61 @@ test("deduplicate final drafts, preserve saved source, retain distinct code", ()
   expect(
     complete(prepare([entry("value = 1", "a"), entry("value = 2", "b")]), { text: "value", cursor: 5 }),
   ).toHaveLength(2)
+})
+
+test("conversation autocomplete prioritizes inline atoms, preserves path/member tokens, handles mid-sentence Chinese, picks best boundary, and skips no-ops", () => {
+  const oldMsg = {
+    id: "old",
+    type: "assistant" as const,
+    time: { created: 1000, completed: 1001 },
+    agent: "build",
+    model: { id: "fixture", providerID: "test" },
+    content: [{ type: "text" as const, text: "Earlier in contest mode, test_runner failed. Check timeout settings." }],
+  }
+  const newMsg = {
+    id: "new",
+    type: "assistant" as const,
+    time: { created: 9000, completed: 9001 },
+    agent: "build",
+    model: { id: "fixture", providerID: "test" },
+    content: [
+      {
+        type: "text" as const,
+        text: [
+          "1. In `src/payments/charge.ts:88`, `createChargeWithRetry()` retries on timeout without forwarding `idempotencyKey`.",
+          "2. Run `bun test packages/payments/charge.test.ts --repeat-each 50` to reproduce.",
+          "",
+          "```ts",
+          "export async function createChargeWithRetry(orderId: string, key: string) {",
+          "  const res = await gateway.charge({ orderId, idempotencyKey: key })",
+          "  return res.transactionId",
+          "}",
+          "```",
+          "",
+          "中文总结：修复 `src/payments/charge.ts:88` 里的幂等键透传问题，确保搜索高亮在虚拟滚动开启后不错位。",
+        ].join("\n"),
+      },
+    ],
+  }
+  const items = prepare([...conversation(oldMsg), ...conversation(newMsg)])
+  const top = (input: string) => complete(items, { text: input, cursor: input.length })[0]
+
+  expect(top("Patch src/pay")?.edit.text).toBe("src/payments/charge.ts:88")
+  expect(top("Patch src/payments/ch")?.edit.text).toBe("src/payments/charge.ts:88")
+  expect(top("fix createCh")?.edit.text).toBe("createChargeWithRetry()")
+  expect(top("check gateway.ch")?.edit.text).toBe("gateway.charge({ orderId, idempotencyKey: key })")
+  expect(top("check charge.ts:8")?.edit.text).toBe("charge.ts:88")
+  expect(top("帮我修一下搜索高亮")?.edit.text).toBe("搜索高亮在虚拟滚动开启后不错位。")
+  expect(top("帮我看看虚拟滚动")?.edit.text).toBe("虚拟滚动开启后不错位。")
+  expect(top("please check retries on time")?.edit.text).toBe("on timeout without forwarding idempotencyKey.")
+  // Mid-word "contest" is skipped in favor of word-boundary "test_runner".
+  const oldOnly = prepare(conversation(oldMsg))
+  expect(complete(oldOnly, { text: "check test", cursor: 10 })[0]?.edit.text).toBe("test_runner failed.")
+  // Exact no-op completions that produce the identical draft are filtered out.
+  expect(complete(prepare([entry("Review this change.")]), { text: "Review this change.", cursor: 19 })).toEqual([])
+  // Casual 2-char Chinese filler at the end of a long run does not false-trigger mid-sentence suffixes.
+  const zhOnly = prepare([entry("可以先检查一下这个问题。")])
+  expect(complete(zhOnly, { text: "我想问一下", cursor: 5 })).toEqual([])
 })
 
 test("manual empty search returns all entries, saved and newest first", () => {

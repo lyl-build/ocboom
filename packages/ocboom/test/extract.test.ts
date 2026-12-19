@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { extract } from "../src/extract"
+import { extract, extractConversation } from "../src/extract"
 
 test("block structure, nested lists and quotes are visited once", () => {
   expect(
@@ -48,4 +48,38 @@ test("sentences preserve abbreviations, URLs, numbers, inline code and closing q
     "你好世界。",
     "继续测试！",
   ])
+})
+
+test("extractConversation surfaces atomic inline code, table cells, and meaningful code lines without duplicating exact text", () => {
+  const md = [
+    "Check `src/payments/charge.ts:88` and `x` plus `createChargeWithRetry()` twice: `src/payments/charge.ts:88`.",
+    "",
+    "| Location | Notes |",
+    "| --- | --- |",
+    "| `src/api/checkout.ts:41` | Duplicate POST |",
+    "",
+    "```ts",
+    "export async function createChargeWithRetry(id: string) {",
+    "  const res = await gateway.charge({ id })",
+    "  return res",
+    "}",
+    "```",
+  ].join("\n")
+  const fragments = extractConversation(md)
+  const tierOf = (text: string) => fragments.find((item) => item.text === text)?.tier
+  expect(tierOf("src/payments/charge.ts:88")).toBe(0)
+  expect(tierOf("createChargeWithRetry()")).toBe(0)
+  // Trivial 1-char inline code is not promoted as an atomic candidate.
+  expect(tierOf("x")).toBeUndefined()
+  // Table cell whose full text equals an inline codespan keeps the highest priority (tier 0) once.
+  expect(fragments.filter((item) => item.text === "src/api/checkout.ts:41")).toEqual([
+    { text: "src/api/checkout.ts:41", tier: 0 },
+  ])
+  expect(tierOf("Duplicate POST")).toBe(1)
+  // Multi-line code blocks emit trimmed meaningful lines (skipping lone braces) plus the full block.
+  expect(tierOf("const res = await gateway.charge({ id })")).toBe(1)
+  expect(tierOf("}")).toBeUndefined()
+  expect(fragments.some((item) => item.tier === 2 && item.text.includes("return res\n}"))).toBe(true)
+  // Plain extract() stays pure (no duplicated inline atoms) so saved prompt summaries stay clean.
+  expect(extract("Check `src/a.ts` now.")).toEqual(["Check src/a.ts now."])
 })

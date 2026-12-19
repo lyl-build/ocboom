@@ -8,6 +8,7 @@ export type Entry = {
   text: string
   saved: boolean
   time: number
+  tier?: number
 }
 export type Query = {
   text: string
@@ -51,10 +52,10 @@ export function rank(items: ReturnType<typeof prepare>, query: string, fuzzy = t
   const text = normalize(query).text.trim()
   return items
     .flatMap((item): Match[] => {
-      const offset = item.text.indexOf(text)
-      const found = offset < 0 && fuzzy ? fuzzysort.single(text, item.fuzzy) : undefined
-      if (offset < 0 && (!found || found.score < 0.25)) return []
-      const indexes = offset >= 0 ? Array.from({ length: text.length }, (_, i) => offset + i) : found!.indexes
+      const exact = bestOffset(item, text)
+      const found = !exact && fuzzy ? fuzzysort.single(text, item.fuzzy) : undefined
+      if (!exact && (!found || found.score < 0.25)) return []
+      const indexes = exact ? Array.from({ length: text.length }, (_, i) => exact.offset + i) : found!.indexes
       const hits: Hit[] = []
       indexes.forEach((index) => {
         const span = item.map[index]
@@ -70,10 +71,10 @@ export function rank(items: ReturnType<typeof prepare>, query: string, fuzzy = t
         {
           entry: item.entry,
           hits,
-          kind: offset >= 0 ? 0 : 1,
+          kind: exact ? 0 : 1,
           coverage: text.length,
-          position: first === 0 ? 0 : /[\p{L}\p{M}\p{N}_]$/u.test(item.readable.slice(0, first)) ? 2 : 1,
-          score: offset >= 0 ? 1 : found!.score,
+          position: exact ? exact.position : boundaryPosition(item.readable, first),
+          score: exact ? 1 : found!.score,
         },
       ]
     })
@@ -99,13 +100,14 @@ export function complete(
         }),
       ),
     )
-    .sort(compare)
+    .sort(compareCompletion)
   const entries = new Set<string>()
   const drafts = new Map<string, Completion>()
   results.forEach((result) => {
     if (entries.has(result.entry.id)) return
-    entries.add(result.entry.id)
     const draft = snapshot.text.slice(0, result.edit.start) + result.edit.text + snapshot.text.slice(result.edit.end)
+    if (draft === snapshot.text) return
+    entries.add(result.entry.id)
     const previous = drafts.get(draft)
     if (!previous || (result.entry.saved && !previous.entry.saved)) drafts.set(draft, result)
   })
@@ -116,36 +118,71 @@ export function queries(text: string, cursor: number): Query[] {
   const start = text.lastIndexOf("\n", cursor - 1) + 1
   const line = text.slice(start, cursor)
   const word = line.match(/[\p{L}\p{M}\p{N}_-]+$/u)?.[0] ?? ""
-  const tail = text.slice(cursor).match(/^[\p{L}\p{M}\p{N}_-]+/u)?.[0] ?? ""
+  const tailWord = text.slice(cursor).match(/^[\p{L}\p{M}\p{N}_-]+/u)?.[0] ?? ""
+  const token = line.match(/[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+$/)?.[0] ?? ""
+  const tailToken = text.slice(cursor).match(/^[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+/)?.[0] ?? ""
   if (!line.trim()) return [{ text: "", start: cursor, end: cursor }]
-  return [
-    ...(word
-      ? [
-          {
-            text: word,
-            start: cursor - word.length,
-            end: cursor + tail.length,
-          },
-        ]
-      : []),
-    ...(line.trimStart() !== word
-      ? [
-          {
-            text: line.trimStart(),
-            start: start + line.length - line.trimStart().length,
-            end: cursor + tail.length,
-          },
-        ]
-      : []),
-  ]
+  const list: Query[] = []
+  const seen = new Set<string>()
+  const add = (query: Query) => {
+    if (!query.text) return
+    const key = `${query.start}:${query.end}:${query.text}`
+    if (seen.has(key)) return
+    seen.add(key)
+    list.push(query)
+  }
+  if (token) add({ text: token, start: cursor - token.length, end: cursor + tailToken.length })
+  // Only split a sub-word out of a compound token (e.g. `src/pay`) when the sub-word itself is meaningful;
+  // avoids unleashing 1-2 char noise hits (`ch`, `8`) for `src/payments/ch` or `charge.ts:8`.
+  if (word && word !== token && isAutoQuery(word))
+    add({ text: word, start: cursor - word.length, end: cursor + tailWord.length })
+  const hanRun = line.match(/\p{Script=Han}+$/u)?.[0] ?? ""
+  // Mid-sentence Chinese has no spaces; 3..8 char trailing suffixes recover domain terms without 2-char chatter spam.
+  if (hanRun.length >= 4) {
+    const maxLen = Math.min(8, hanRun.length - 1)
+    Array.from({ length: maxLen - 2 }, (_, index) => maxLen - index).forEach((length) =>
+      add({ text: hanRun.slice(-length), start: cursor - length, end: cursor + tailWord.length }),
+    )
+  }
+  const twoWords = line.match(/\S+\s+\S+$/)?.[0] ?? ""
+  if (twoWords) add({ text: twoWords, start: cursor - twoWords.length, end: cursor + tailToken.length })
+  const trimmed = line.trimStart()
+  if (trimmed) add({ text: trimmed, start: start + line.length - trimmed.length, end: cursor + tailToken.length })
+  return list
 }
 
 export function automatic(query: Query[]) {
-  return query.some(
-    (item) =>
-      !/\s$/.test(item.text) &&
-      ((item.text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 2 || /[a-zA-Z]{3}/.test(item.text)),
-  )
+  return query.some((item) => isAutoQuery(item.text))
+}
+
+function isAutoQuery(text: string) {
+  if (!text || /\s$/.test(text)) return false
+  if ((text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 2) return true
+  if (/[a-zA-Z]{3}/.test(text)) return true
+  return /[/.:@]/.test(text) && text.length >= 4 && /[a-zA-Z0-9]/.test(text)
+}
+
+function boundaryPosition(readable: string, first: number) {
+  if (first === 0) return 0
+  const before = readable.slice(0, first)
+  // CJK text has no spaces between words; Han-to-Han transitions are normal phrase boundaries, not mid-word cuts.
+  if (/\p{Script=Han}$/u.test(before)) return 1
+  return /[\p{L}\p{M}\p{N}_]$/u.test(before) ? 2 : 1
+}
+
+function bestOffset(item: { text: string; readable: string; map: Hit[] }, query: string) {
+  let offset = item.text.indexOf(query)
+  if (offset < 0) return
+  let best = { offset, position: boundaryPosition(item.readable, item.map[offset]?.start ?? 0) }
+  if (!query || best.position === 0) return best
+  while ((offset = item.text.indexOf(query, offset + 1)) >= 0) {
+    const position = boundaryPosition(item.readable, item.map[offset]?.start ?? 0)
+    if (position < best.position) {
+      best = { offset, position }
+      if (position === 0) break
+    }
+  }
+  return best
 }
 
 function compare(a: Match, b: Match) {
@@ -156,8 +193,13 @@ function compare(a: Match, b: Match) {
     b.score - a.score ||
     Number(b.entry.saved) - Number(a.entry.saved) ||
     b.entry.time - a.entry.time ||
+    (a.entry.tier ?? 2) - (b.entry.tier ?? 2) ||
     a.entry.id.localeCompare(b.entry.id)
   )
+}
+
+function compareCompletion(a: Completion, b: Completion) {
+  return compare(a, b) || a.edit.text.length - b.edit.text.length
 }
 
 export function displayHits(item: Completion): Hit[] {
