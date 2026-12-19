@@ -50,8 +50,8 @@ opencode plugin add @ocboom/opencode
         <sub>灵感源自 <b>土豆姐</b> <a href="https://x.com/poteto"><code>@poteto</code></a></sub>
       </th>
       <th align="center" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="96" alt="F*** it, swarm it 头像"><br>
-        🤬 F*** it, swarm it<br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="96" alt="Swarm it! Zerg it! 头像"><br>
+        🤬 Swarm it! Zerg it!<br>
         <sub>灵感源自 <a href="https://x.com/xQc"><code>@xQc</code></a> <em>（整活彩蛋）</em></sub>
       </th>
     </tr>
@@ -71,8 +71,8 @@ opencode plugin add @ocboom/opencode
         <p>土豆姐 Lauren Tan 范式：跳出小修小补，追求数量级跃迁、砍半冗余与不可作弊的机械验收。</p>
       </td>
       <td valign="top" align="left">
-        <p><em>“别废话，拉满蜂群直冲。”</em></p>
-        <p>xQc 直播 AI-CEO 风格：禁反问说教、按战线并行调度子 Agent 蜂群，烂方案推倒重来、跑出真结果。</p>
+        <p><em>“别光开蜂群，直接虫群拉满，不许出错。”</em></p>
+        <p>xQc 直播 AI-CEO 风格：禁反问说教、按战线拉满子 Agent 虫群并行推进，烂方案推倒重来、跑出真结果。</p>
       </td>
     </tr>
   </tbody>
@@ -99,7 +99,7 @@ opencode plugin add @ocboom/opencode
       <th align="left" width="18%">✨ Clarify &amp; structure<br><em>（<code>ocboom</code>）</em></th>
       <th align="left" width="32%">🔬 Deeper, not bigger<br><em>（<code>@felixrieseberg</code>）</em></th>
       <th align="left" width="24%">🚀 A little delusional<br><em>（土豆姐 <code>@poteto</code>）</em></th>
-      <th align="left" width="26%">🤬 F*** it, swarm it<br><em>（<code>@xQc</code>）</em></th>
+      <th align="left" width="26%">🤬 Swarm it! Zerg it!<br><em>（<code>@xQc</code>）</em></th>
     </tr>
   </thead>
   <tbody>
@@ -127,7 +127,7 @@ opencode plugin add @ocboom/opencode
         <p>拿硬证据交差：跑 500 机混战压测，证明单帧全程低于 16ms 且零 GC 卡顿；补齐属性测试，验证在网络抖动下各客户端的导弹命中判定完全一致、零回退。</p>
       </td>
       <td valign="top">
-        <p>30 架飞机混战掉到 12 帧、导弹还满天不同步？这根本没法玩。别瞎琢磨了直接开干——我的活是甩个烂提示词，你的活是给我做出来。别管 Token 消耗，全给我开蜂群！拉一堆子 Agent 同时多线程猛干，把渲染卡顿和联机同步都修好，导弹命中判定绝对不能改坏。</p>
+        <p>30 架飞机混战掉到 12 帧、导弹还满天不同步？这根本没法玩。别瞎琢磨了直接开干——我的活是甩个烂提示词，你的活是给我做出来。别管 Token 消耗，别光开蜂群，直接给我拉满虫群淹过去！拉一堆子 Agent 同时多线程猛干，把渲染卡顿和联机同步都修好，导弹命中判定绝对不能改坏。</p>
         <p>现在代码要是一坨烂补丁直接推倒重写，跑通 30 架飞机真机混战再汇报，别拿“理论上修好了”糊弄我。都给我拉满猛干、零失误，趁我还没真发火之前赶紧回去干活！</p>
       </td>
     </tr>
@@ -181,9 +181,9 @@ opencode plugin add @ocboom/opencode
   <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/conversation-zh-framed.png" width="760" alt="ocboom 从历史对话的 MenuGen 排查表格中直接补全文件路径与行号">
 </p>
 
-### ⭐ 不用整理的提示词库
+### ⭐ 收藏常用提示词，输入前几个字就能复用
 
-把每次做项目都要反复派发的高频指令——比如 Karpathy `autoresearch` 式的“跑基准 → 保留提升 → 退化回滚”循环、无头浏览器自检或上线验收清单——存一次就行，不用起标题，也不用分文件夹。下次输入前两字就能整段插入；在建议菜单里选中任意一条按 <kbd>Ctrl</kbd>+<kbd>S</kbd>，也可以直接存进库里。
+把每次做项目都要反复派发的高频指令——比如 Karpathy `autoresearch` 式的“跑基准 → 保留提升 → 退化回滚”循环、无头浏览器自检或上线验收清单——直接存进本地词库，不用起标题，也不用打标签或建文件夹。下次在输入框里敲出任意关键词即可整段插入；在建议菜单里选中任意一条按 <kbd>Ctrl</kbd>+<kbd>S</kbd>，也可以一键收藏。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/library-zh-framed.png" width="760" alt="ocboom 提示词库展示 autoresearch 与上线验收清单多行候选及折叠预览效果">

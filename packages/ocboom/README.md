@@ -50,8 +50,8 @@ Write the messy version first, append `boom` after a space or newline, and pick 
         <sub>Inspired by <a href="https://x.com/poteto"><code>@poteto</code></a> (Lauren Tan)</sub>
       </th>
       <th align="center" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="96" alt="F*** it, swarm it avatar"><br>
-        🤬 F*** it, swarm it<br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="96" alt="Swarm it! Zerg it! avatar"><br>
+        🤬 Swarm it! Zerg it!<br>
         <sub>Inspired by <a href="https://x.com/xQc"><code>@xQc</code></a> <em>(for fun)</em></sub>
       </th>
     </tr>
@@ -71,8 +71,8 @@ Write the messy version first, append `boom` after a space or newline, and pick 
         <p>Breaks timid local patches with 100× leaps, first-principles cuts, property tests, and uncheatable mechanical proof.</p>
       </td>
       <td valign="top" align="left">
-        <p><em>“Swarm it. Make no mistakes.”</em></p>
-        <p>Bans clarifying questions and bad band-aids; dispatches parallel subagent swarms and live playtest proof with xQc's AI-CEO cadence.</p>
+        <p><em>“Don't just swarm it—zerg it. Make no mistakes.”</em></p>
+        <p>Bans clarifying questions and bad band-aids; dispatches 10× parallel subagent swarms and live playtest proof with xQc's AI-CEO cadence.</p>
       </td>
     </tr>
   </tbody>
@@ -99,7 +99,7 @@ my browser flight sim drops to 12 fps when 30 planes dogfight and missiles desyn
       <th align="left" width="18%">✨ Clarify &amp; structure<br><em>(<code>ocboom</code>)</em></th>
       <th align="left" width="32%">🔬 Deeper, not bigger<br><em>(<code>@felixrieseberg</code>)</em></th>
       <th align="left" width="24%">🚀 A little delusional<br><em>(<code>@poteto</code>)</em></th>
-      <th align="left" width="26%">🤬 F*** it, swarm it<br><em>(<code>@xQc</code>)</em></th>
+      <th align="left" width="26%">🤬 Swarm it! Zerg it!<br><em>(<code>@xQc</code>)</em></th>
     </tr>
   </thead>
   <tbody>
@@ -127,7 +127,7 @@ my browser flight sim drops to 12 fps when 30 planes dogfight and missiles desyn
         <p>Prove it: run a 500-bot dogfight stress benchmark showing frame times under 16 ms with zero GC stalls, plus property tests verifying identical missile hit detection across jittered client latencies.</p>
       </td>
       <td valign="top">
-        <p>30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing, man—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens, just swarm it. Open up a bunch of subagents and start macrotasking this hard: swarm the rendering lag, swarm the netcode desync, and do NOT break missile hit detection.</p>
+        <p>30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing, man—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens—don't just swarm it, ZERG it. Open up a bunch of subagents and start macrotasking this hard: zerg the rendering lag, zerg the netcode desync, and do NOT break missile hit detection.</p>
         <p>If whatever's in there right now is janky trash, rip it out and rebuild it clean. Actually boot it up with 30 planes and test it live before you say a word—no "theoretically fixed" slop. Everybody mega cook, make no mistakes, and get back to work before I get really mad.</p>
       </td>
     </tr>
@@ -181,9 +181,9 @@ No scrolling back to highlight `src/images/streamDish.ts:42` with a trackpad dur
   <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/conversation-en-framed.png" width="760" alt="ocboom completing file:line locations directly from an assistant MenuGen bottleneck table">
 </p>
 
-### ⭐ Save prompts without organizing them
+### ⭐ Save recurring prompts, reuse them by typing
 
-Keep the prompts you reuse on every build—like a Karpathy-style `autoresearch` benchmark loop, headless smoke tests, or a pre-ship checklist—without maintaining titles, tags, or folders. Save a prompt once, then type its first few characters to insert the full text. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> on any selected suggestion to save it straight into the library.
+Keep the prompts you reuse on every build—like a Karpathy-style `autoresearch` benchmark loop, headless smoke tests, or a pre-ship checklist—in your local library without maintaining titles, tags, or folders. Type a few characters later to insert the full text, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> on any selected suggestion to save it straight into the library.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/library-en-framed.png" width="760" alt="ocboom suggesting saved autoresearch and pre-ship verification prompts with folded previews">

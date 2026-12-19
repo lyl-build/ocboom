@@ -96,8 +96,8 @@ const PERSONAS = [
     mode: "rage",
     index: "04",
     ring: { hi: "#FFA3A8", mid: "#E85D66", lo: "#962F38" },
-    label: "F*** it, swarm it",
-    detail: "Swarms & zero mistakes",
+    label: "Swarm it! Zerg it!",
+    detail: "10x swarms & no mistakes",
     handle: "@xQc",
   },
 ] as const
@@ -332,7 +332,7 @@ function lockup(p: (typeof palette)["light"], fill: string, lang: "en" | "zh", e
     lang === "zh"
       ? [
           { dot: p.chat, key: "2–3 字", label: "补全当前对话", cursor: false },
-          { dot: p.accent, key: "Ctrl+S", label: "零整理提示词库", cursor: false },
+          { dot: p.accent, key: "Ctrl+S", label: "收藏常用提示词", cursor: false },
           { dot: p.modes.swarm, key: "boom", label: "4 种草稿重写", cursor: true },
         ]
       : [

@@ -20,8 +20,8 @@
 
 ## AI 优化提示词（`boom`）
 
-- 在非空草稿末尾输入由空格或换行分隔的 `boom`（不区分大小写）且光标位于末尾时，建议菜单顶部会置顶四项优化动作：**✨ Clarify & structure**、**🔬 Deeper, not bigger**（`@felixrieseberg`）、**🚀 A little delusional**（`@poteto`）与 **🤬 F\*\*\* it, swarm it**（`@xQc`），以名称、说明、`@handle` 三列对齐展示（极窄屏自动隐藏署名列；在宽屏 Kitty/Sixel 图形终端上，右侧还会随上下选择实时渲染对应模式的 10×4 原创手绘头像）。与普通建议一致，按 ↑/↓ 选中前不会抢占 Enter；是否自动弹出跟随 **Disable automatic suggestions** 设置（F12 仍可随时手动呼出）。
-- 也可以直接在命令面板 **ocboom** 分组下运行 **Optimize prompt: Clarify & structure**、**Optimize prompt: Deeper, not bigger**、**Optimize prompt: A little delusional** 或 **Optimize prompt: F\*\*\* it, swarm it**，无需输入 `boom`。
+- 在非空草稿末尾输入由空格或换行分隔的 `boom`（不区分大小写）且光标位于末尾时，建议菜单顶部会置顶四项优化动作：**✨ Clarify & structure**、**🔬 Deeper, not bigger**（`@felixrieseberg`）、**🚀 A little delusional**（`@poteto`）与 **🤬 Swarm it! Zerg it!**（`@xQc`），以名称、说明、`@handle` 三列对齐展示（极窄屏自动隐藏署名列；在宽屏 Kitty/Sixel 图形终端上，右侧还会随上下选择实时渲染对应模式的 10×4 原创手绘头像）。与普通建议一致，按 ↑/↓ 选中前不会抢占 Enter；是否自动弹出跟随 **Disable automatic suggestions** 设置（F12 仍可随时手动呼出）。
+- 也可以直接在命令面板 **ocboom** 分组下运行 **Optimize prompt: Clarify & structure**、**Optimize prompt: Deeper, not bigger**、**Optimize prompt: A little delusional** 或 **Optimize prompt: Swarm it! Zerg it!**，无需输入 `boom`。
 - 在已有会话中优化会调用 OpenCode 的 `session.generate`，自动继承当前对话上下文且不污染聊天历史；在尚未创建会话的 Home 首页，则降级调用 `experimental.generate.text`（复用当前选中的模型）。
 - 预览弹窗采用自上而下层级：顶部 `ocboom · Optimize prompt` 标题栏正下方为全宽可点击四模式导航带，其下为当前模式上下文区（宽屏 Kitty/Sixel 终端左侧附带 10×4 手绘头像）与重写正文，并在等待与元信息栏展示当前调用的模型名。按 **Tab** / **Shift+Tab**（或 **←** / **→**）可在同一草稿上直接切换并对比不同模式——弹窗打开期间会按模式缓存已生成结果（未激活的已缓存标签末尾带 `·`），切回零等待且不重复消耗 Token。预览中按 **R** 重新生成当前模式，**Enter** 替换进输入框（绝不自动发送），**Ctrl+E** 在弹窗内微调（**Ctrl+R** 替换，**Esc** 返回预览并保留修改至缓存），**Ctrl+S** 直接存入提示词库而不关闭弹窗，或 **Esc** 中止/放弃；失败时按 **Enter** 重试。
 - 折叠粘贴块会自动展开供模型读取并在替换时覆盖（支持原生撤销）。`@file` 与图片等原生附件标记会保留原生绑定并整齐归集在正文最末行。
