@@ -61,8 +61,10 @@ export function libraryDialog(
               height={Math.max(1, Math.min(20, dimensions().height - (narrow() ? 18 : 13), lines()))}
             >
               <text
-                onSizeChange={function () {
-                  setLines(this.virtualLineCount)
+                ref={(node) => {
+                  const sync = () => setLines(node.virtualLineCount)
+                  node.on("line-info-change", sync)
+                  onCleanup(() => node.off("line-info-change", sync))
                 }}
                 fg={dialog.text.base}
               >

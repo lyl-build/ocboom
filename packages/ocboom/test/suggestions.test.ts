@@ -311,7 +311,7 @@ test("optimize preview aligns mode descriptions into a shared column and truncat
   const rendered = rows.map((row) => optimizePreview(row, 80, { muted })[0])
   const starts = rendered.map((line, index) => line.chunks.map((chunk) => chunk.text).join("").indexOf(rows[index].detail))
   expect(new Set(starts).size).toBe(1)
-  expect(starts[0]).toBe(22)
+  expect(starts[0]).toBe(21)
   rendered.forEach((line, index) => {
     expect(line.chunks.slice(0, rows[index].title.length).every((chunk) => chunk.attributes === TextAttributes.BOLD)).toBe(true)
     expect(line.chunks.at(-1)?.fg).toBe(muted)

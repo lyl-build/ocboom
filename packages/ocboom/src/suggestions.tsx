@@ -1,6 +1,15 @@
-import { BoxRenderable, TextRenderable, StyledText, TextAttributes, RGBA, type TextChunk } from "@opentui/core"
+import {
+  BoxRenderable,
+  ImageRenderable,
+  TextRenderable,
+  StyledText,
+  TextAttributes,
+  RGBA,
+  type TextChunk,
+} from "@opentui/core"
 import type { Context } from "@opencode/plugin/tui/context"
 import { createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js"
+import { avatarImage, supportsGraphics } from "./avatar"
 import { type bindComposer, type Snapshot } from "./composer"
 import { automatic, queries, complete, displayHits, type Completion, type prepare } from "./search"
 import type { conversationHistory } from "./history"
@@ -32,7 +41,7 @@ const OPTIMIZE_ROWS: readonly OptimizeRow[] = [
     kind: "optimize",
     id: "optimize:deeper",
     mode: "deeper",
-    icon: "🔥",
+    icon: "🔬",
     title: copy.deepenTitle,
     detail: copy.deepenDetail,
     source: copy.deepenSource,
@@ -58,6 +67,11 @@ const OPTIMIZE_ROWS: readonly OptimizeRow[] = [
 ]
 const OPTIMIZE_TITLE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.title)))
 const OPTIMIZE_SOURCE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.source)))
+const AVATAR_WIDTH = 10
+const AVATAR_HEIGHT = 4
+// Symmetric 1-column horizontal padding around the 10x4 portrait slot.
+const AVATAR_PANEL_WIDTH = AVATAR_WIDTH + 2
+const AVATAR_MIN_MENU_WIDTH = 90
 
 export function suggestions(
   context: Context,
@@ -93,6 +107,7 @@ export function suggestions(
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   let cooldown = 0
+  let suppressedText: string | undefined
   let snapshot: Snapshot | undefined
   let results: MenuRow[] = []
   let hasBoom = false
@@ -113,6 +128,8 @@ export function suggestions(
     selected = -1
     setOpen(false)
     popup.visible = false
+    // Destroy children immediately so Kitty/Sixel graphic placements clear with zero ghosting.
+    popup.getChildren().forEach((child) => child.destroyRecursively())
   }
 
   function paint() {
@@ -125,8 +142,16 @@ export function suggestions(
     popup.width = width
     popup.left = Math.max(0, anchor.x)
     const budget = Math.min(8, anchor.y - 1)
+    const showAvatar =
+      hasBoom &&
+      budget >= AVATAR_HEIGHT &&
+      width >= AVATAR_MIN_MENU_WIDTH &&
+      supportsGraphics(context.renderer) &&
+      results.length >= AVATAR_HEIGHT &&
+      results[0]?.kind === "optimize"
+    const listWidth = showAvatar ? width - AVATAR_PANEL_WIDTH : width
     // Reserve the rail, its gap, two emoji columns, one separating space and the right padding.
-    const contentWidth = width - 2 - 3 - 2
+    const contentWidth = listWidth - 2 - 3 - 2
     const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - 12))
     const bodyWidth = Math.max(1, contentWidth - (clockWidth ? clockWidth + 1 : 0))
     // Keep at least 32 description columns before showing the right-hand attribution column.
@@ -186,6 +211,7 @@ export function suggestions(
         : lines(position)
       const row = new BoxRenderable(context.renderer, {
         id: `ocboom.candidate.${position}`,
+        width: listWidth,
         height: content.length,
         flexDirection: "row",
         flexShrink: 0,
@@ -272,12 +298,42 @@ export function suggestions(
       .reduce((height, _, index) => height + lines(view.start + index).length, 0)
     if (results.length && used < view.height) {
       const filler = new BoxRenderable(context.renderer, {
+        width: listWidth,
         height: view.height - used,
         flexShrink: 0,
         backgroundColor: colors().surface,
       })
       filler.add(rail(view.height - used, colors().rail))
       popup.add(filler)
+    }
+    if (showAvatar && used >= AVATAR_HEIGHT) {
+      const previewRow = results[selected >= 0 ? selected : 0]
+      if (previewRow?.kind === "optimize") {
+        const panel = new BoxRenderable(context.renderer, {
+          id: "ocboom.avatar",
+          position: "absolute",
+          left: listWidth,
+          top: 0,
+          width: AVATAR_PANEL_WIDTH,
+          height: used,
+          paddingLeft: 1,
+          paddingRight: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: colors().surface,
+        })
+        panel.add(
+          new ImageRenderable(context.renderer, {
+            id: "ocboom.avatar.image",
+            source: avatarImage(context.renderer, previewRow.mode, colors().surface),
+            width: AVATAR_WIDTH,
+            height: AVATAR_HEIGHT,
+            fit: "fit",
+            flexShrink: 0,
+          }),
+        )
+        popup.add(panel)
+      }
     }
     const controls = new BoxRenderable(context.renderer, {
       id: "ocboom.footer",
@@ -410,6 +466,10 @@ export function suggestions(
     clearTimeout(timer)
     const current = composer.current()
     if (!current) return close()
+    if (suppressedText !== undefined) {
+      if (current.text === suppressedText) return
+      suppressedText = undefined
+    }
     if (open()) {
       if (!manual && (!enabled() || !automatic(queries(current.text, current.cursor)))) return close()
       return show()
@@ -422,6 +482,7 @@ export function suggestions(
   function toggle() {
     if (open()) return close(true)
     clearTimeout(timer)
+    suppressedText = undefined
     manual = true
     history.retry()
     snapshot = undefined
@@ -432,18 +493,24 @@ export function suggestions(
     const entry = results[selected]
     const target = snapshot
     if (!entry || !target) return
-    close(true)
     if (entry.kind === "optimize") {
+      close(true)
       optimize(entry.mode, target)
       return
     }
+    const expected =
+      target.text.slice(0, entry.item.edit.start) + entry.item.edit.text + target.text.slice(entry.item.edit.end)
+    close(false)
     const result = composer.apply(target, entry.item.edit)
-    if (result !== "applied")
-      context.ui.toast.show({
-        title: copy.brand,
-        message: result === "protected" ? copy.protected : copy.stale,
-        variant: "warning",
-      })
+    if (result === "applied") {
+      suppressedText = expected
+      return
+    }
+    context.ui.toast.show({
+      title: copy.brand,
+      message: result === "protected" ? copy.protected : copy.stale,
+      variant: "warning",
+    })
   }
 
   function saveSelected() {

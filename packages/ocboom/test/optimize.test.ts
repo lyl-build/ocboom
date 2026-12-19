@@ -100,19 +100,24 @@ describe("buildOptimizerPrompt", () => {
     const ambitious = buildOptimizerPrompt("ambitious", "make search faster", [])
     expect(ambitious).toContain("feels a little delusional")
     expect(ambitious).toContain('"make this 100x faster"')
-    expect(ambitious).toContain("uncheatable reality check")
+    expect(ambitious).toContain("uncheatable mechanical reality check")
     expect(ambitious).toContain("<analysis>")
     expect(ambitious).not.toContain('applying the "')
     expect(ambitious).not.toContain("inspired by ambitious engineering prompts")
 
     const rage = buildOptimizerPrompt("rage", "修一下搜索卡顿", ["@src/search.ts"])
-    expect(rage).toContain("impatient studio-boss")
-    expect(rage).toContain("parallel subagents / swarm")
-    expect(rage).toContain("strictly PG-13 and safe")
+    expect(rage).toContain("xQc's viral live-stream voice-to-text rants")
+    expect(rage).toContain("SPOKEN RANT FORMAT ONLY")
+    expect(rage).toContain("NEVER output numbered lists")
+    expect(rage).toContain("ANTI-MICROMANAGEMENT")
+    expect(rage).toContain("macrotasking")
+    expect(rage).toContain("Everybody mega cook, make no mistakes")
+    expect(rage).toContain('no "ALL HANDS"')
+    expect(rage).toContain("NO explicit profanity spam")
     expect(rage).toContain("NEVER invent destructive commands")
     expect(rage).toContain("including any headings")
+    expect(rage).toContain("<analysis>")
     expect(rage).toContain("<attached_references>\n@src/search.ts\n</attached_references>")
-    expect(rage).not.toContain("<analysis>")
   })
 
   test("avoids XML delimiter collisions when raw draft contains </user_draft>", () => {
@@ -181,8 +186,12 @@ describe("generateOptimizedPrompt", () => {
         client: {
           session: {
             async generate(input: { sessionID: string; prompt: string }) {
-              expect(input.prompt).toContain("impatient studio-boss")
-              return { text: "<rewritten_prompt>Back to work result</rewritten_prompt>", tokens: {} as never, cost: 0 }
+              expect(input.prompt).toContain("xQc's viral live-stream voice-to-text rants")
+              return {
+                text: "<analysis>Swarm search lag in spoken prose</analysis>\n<rewritten_prompt>Swarm it result</rewritten_prompt>",
+                tokens: {} as never,
+                cost: 0,
+              }
             },
           } as never,
         } as never,
@@ -191,7 +200,7 @@ describe("generateOptimizedPrompt", () => {
       { sessionID: "ses_1", mode: "rage", draft: "fix it", attachments: [] },
       controller.signal,
     )
-    expect(rageResult).toBe("Back to work result")
+    expect(rageResult).toBe("Swarm it result")
   })
 
   test("falls back to experimental.generate.text on Home screen using active model", async () => {

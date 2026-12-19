@@ -62,6 +62,14 @@ export default Plugin.define({
     let busy = false
     const editors = (node: Renderable): TextareaRenderable[] =>
       node instanceof TextareaRenderable ? [node] : node.getChildren().flatMap(editors)
+    const findById = (node: Renderable, id: string): Renderable | undefined => {
+      if (node.id === id) return node
+      for (const child of node.getChildren()) {
+        const hit = findById(child, id)
+        if (hit) return hit
+      }
+      return undefined
+    }
     const timer = setInterval(async () => {
       if (busy) return
       const raw = readFileSync(path.join(root, "control.json"), "utf8")
@@ -364,6 +372,7 @@ export default Plugin.define({
               height: node.height,
               visible: node.visible,
               top: node.top,
+              avatar: node.getChildren().some((child) => child.id === "ocboom.avatar"),
               rows: node
                 .getChildren()
                 .filter((row) => row.id.startsWith("ocboom.candidate."))
@@ -404,6 +413,15 @@ export default Plugin.define({
             .filter((node) => node.id.startsWith("ocboom."))
             .map((node) => node.id),
           commands: context.keymap.commands().map((command) => command.id),
+          dialogAvatar: Boolean(findById(context.renderer.root, "ocboom.dialog.avatar")),
+          graphics: context.renderer.capabilities
+            ? {
+                kitty: context.renderer.capabilities.kitty_graphics,
+                sixel: context.renderer.capabilities.sixel,
+                multiplexer: context.renderer.capabilities.multiplexer,
+                hasResolution: context.renderer.resolution !== null,
+              }
+            : null,
         }
       }
       await run().then(

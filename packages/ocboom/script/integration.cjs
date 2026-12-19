@@ -103,19 +103,27 @@ const useOptimizeServer =
   !process.argv.includes("--multiline") && !process.argv.includes("--ui") && !direct && !process.argv.includes("--history")
 let failOnceCount = 0
 const optimizeRequests = []
-const enOptimizeOutput = [
-  "Make checkout.spec.ts deterministic instead of raising its timeout:",
+const enDelusionalOutput = [
+  "Push this browser flight sim from 12 fps at 30 planes to 500 planes at locked 60 fps:",
   "",
-  "1. Await the payment mock's promise instead of the fixed 500 ms sleep.",
-  "2. Grep test/ for other fixed sleeps; list each with file:line.",
-  "3. Prove it: run the spec 200× with --repeat-each, before and after.",
+  "1. Delete per-plane draw calls and per-frame allocations; move to instanced rendering.",
+  "2. Prove it: run a 500-bot dogfight stress test (< 16 ms frames) with missile hitreg tests.",
+].join("\n")
+const enOptimizeOutput = [
+  "30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens, just swarm it: open up subagents and macrotask the rendering lag and netcode desync hard, and do NOT break missile hit detection.",
+  "",
+  "If the current code is janky trash, rip it out and rebuild it clean. Boot it up with 30 planes and test it live—no excuses. Everybody mega cook, make no mistakes, back to work before I get really mad.",
+].join("\n")
+const zhDelusionalOutput = [
+  "把网页飞行模拟从 30 机 12 帧直接推到 500 架飞机锁死 60 fps 混战：",
+  "",
+  "1. 干掉逐架飞机 draw call 与每帧临时分配，全部改走实例化合批。",
+  "2. 用 500 机混战压测（单帧 < 16 ms）与导弹命中属性测试证明零回退。",
 ].join("\n")
 const zhOptimizeOutput = [
-  "让 checkout.spec.ts 变得确定，而不是调大超时：",
+  "30 架飞机混战掉到 12 帧、导弹还满天不同步？这根本没法玩。别瞎琢磨了直接开干——我的活是甩个烂提示词，你的活是给我做出来。别管 Token 消耗，全给我开蜂群！拉一堆子 Agent 同时多线程猛干，把渲染卡顿和联机同步都修好，导弹命中判定绝对不能改坏。",
   "",
-  "1. 等待支付 mock 的 Promise，替换固定的 500 ms 等待。",
-  "2. 在 test/ 中搜索其他固定等待，逐个列出文件和行号。",
-  "3. 用 --repeat-each 将该用例跑 200 次，对比修改前后。",
+  "现在代码要是一坨烂补丁直接推倒重写，跑通 30 架飞机真机混战再汇报，别拿“理论上修好了”糊弄我。都给我拉满猛干、零失误，趁我还没真发火之前赶紧回去干活！",
 ].join("\n")
 const optimizeServer = useOptimizeServer
   ? http.createServer((req, res) => {
@@ -138,17 +146,21 @@ const optimizeServer = useOptimizeServer
             return
           }
           const content =
-            screenshots && raw.includes("不稳定的结账测试")
-              ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${zhOptimizeOutput}</rewritten_prompt>`
-              : screenshots && raw.includes("fix the flaky checkout test")
-                ? `<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>${enOptimizeOutput}</rewritten_prompt>`
-                : raw.includes("deeper—not broader")
-                  ? "<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>Deepened prompt output</rewritten_prompt>"
-                  : raw.includes("feels a little delusional")
-                    ? "<analysis>Hidden delusional analysis</analysis>\n<rewritten_prompt>Ambitious prompt output</rewritten_prompt>"
-                    : raw.includes("impatient studio-boss")
-                      ? "<rewritten_prompt>Rage prompt output</rewritten_prompt>"
-                      : "<rewritten_prompt>Clarified prompt output</rewritten_prompt>"
+            screenshots && raw.includes("飞行模拟") && raw.includes("feels a little delusional")
+              ? `<analysis>Hidden delusional analysis</analysis>\n<rewritten_prompt>${zhDelusionalOutput}</rewritten_prompt>`
+              : screenshots && raw.includes("飞行模拟") && raw.includes("voice-to-text rants")
+                ? `<analysis>Hidden swarm analysis</analysis>\n<rewritten_prompt>${zhOptimizeOutput}</rewritten_prompt>`
+                : screenshots && raw.includes("flight sim") && raw.includes("feels a little delusional")
+                  ? `<analysis>Hidden delusional analysis</analysis>\n<rewritten_prompt>${enDelusionalOutput}</rewritten_prompt>`
+                  : screenshots && raw.includes("flight sim") && raw.includes("voice-to-text rants")
+                    ? `<analysis>Hidden swarm analysis</analysis>\n<rewritten_prompt>${enOptimizeOutput}</rewritten_prompt>`
+                    : raw.includes("deeper—not broader")
+                      ? "<analysis>Hidden step 1-4 analysis</analysis>\n<rewritten_prompt>Deepened prompt output</rewritten_prompt>"
+                      : raw.includes("feels a little delusional")
+                        ? "<analysis>Hidden delusional analysis</analysis>\n<rewritten_prompt>Ambitious prompt output</rewritten_prompt>"
+                        : raw.includes("voice-to-text rants")
+                          ? "<analysis>Hidden swarm analysis</analysis>\n<rewritten_prompt>Rage prompt output</rewritten_prompt>"
+                          : "<rewritten_prompt>Clarified prompt output</rewritten_prompt>"
           if (payload.stream) {
             res.writeHead(200, {
               "content-type": "text/event-stream",
@@ -409,8 +421,14 @@ function assertSuggestionColors(capture, selected = 0) {
       const span = cell(row.cells[1].x, row.y + line)
       assert.deepEqual(span.bg, tone(index, position), "Rows use the surface, stripe or tinted selection")
       assert.notDeepEqual(span.fg, span.bg, "Menu text remains visible")
-      for (const x of [menu.x, menu.x + menu.width - 1])
+      for (const x of [row.x, row.x + row.width - 1])
         assert.deepEqual(cell(x, row.y + line).bg, span.bg, "Row padding shares the row background")
+      if (menu.avatar) {
+        assert.ok(row.width < menu.width, "Avatar panel reserves right-hand menu columns")
+        assert.deepEqual(cell(menu.x + menu.width - 1, row.y + line).bg, theme.surface, "Avatar panel uses menu surface")
+      } else {
+        assert.equal(row.width, menu.width, "Rows span full menu width without an avatar panel")
+      }
       assert.deepEqual(
         cell(menu.x, row.y + line).fg,
         index === selected ? theme.accent : theme.rail,
@@ -504,61 +522,61 @@ async function main() {
     const examples = [
       {
         language: "en",
-        session: "Investigate double charges",
-        question: "Why are some customers charged twice at checkout?",
+        session: "MenuGen production bottlenecks",
+        question: "Why does MenuGen stall on blurry menus and fail to unlock credits?",
         header: ["Location", "Cause"],
         rows: [
-          ["`src/payments/charge.ts:88`", "Retry re-sends the charge without an idempotency key"],
-          ["`src/api/checkout.ts:41`", "Handler accepts duplicate POSTs"],
-          ["`src/ui/PayButton.tsx:23`", "Button stays enabled while the request is pending"],
+          ["`src/images/streamDish.ts:42`", "Awaits each dish image serially instead of streaming"],
+          ["`src/vision/parseMenu.ts:64`", "Drops low-contrast dishes instead of retrying OCR"],
+          ["`src/api/stripeWebhook.ts:29`", "Credits stay locked after checkout redirect"],
         ],
-        suggestions: ["src/payments/charge.ts:88", "src/api/checkout.ts:41", "src/ui/PayButton.tsx:23"],
-        prefix: "Patch the retry in ",
+        suggestions: ["src/images/streamDish.ts:42", "src/vision/parseMenu.ts:64", "src/api/stripeWebhook.ts:29"],
+        prefix: "Fix the serial wait in ",
         query: "src",
         prompts: [
-          "Review the staged diff for bugs, races and missing tests. Cite file:line.",
-          "Review public API changes.\nFlag anything breaking and draft the CHANGELOG entry.",
-          "Review like a staff engineer:\n1. Correctness, races and edge cases\n2. Naming and API surface\n3. Missing tests, as concrete cases",
+          "Verify with autoresearch loop: benchmark, keep wins, revert losses.",
+          "Verify the live app headless.\nClick every flow and clear console errors before done.",
+          "Verify before shipping:\n1. Auth, Stripe webhooks and retry idempotency\n2. Serial API waterfalls and slow queries\n3. Missing regression tests, as concrete cases",
         ],
-        librarySession: "Ship the charge fix",
-        context: "Idempotency keys are in and tests pass. What's next?",
-        response: "Do a last pass over the diff before you open the PR.\n\nThen update the changelog.",
-        savedQuery: "review",
-        optimizeSession: "Fix flaky checkout test",
-        optimizeQuestion: "Why does checkout.spec.ts fail about 1 in 20 runs on CI?",
+        librarySession: "Ship MenuGen v1",
+        context: "Streaming dish images and Stripe webhooks are wired up. Next?",
+        response: "Run one last verification loop before deploying to production.\n\nKeep only changes that improve the benchmark.",
+        savedQuery: "verify",
+        optimizeSession: "Fix flight sim dogfight lag",
+        optimizeQuestion: "Why does our browser flight sim drop to 12 fps when 30 planes dogfight?",
         optimizeAnswer:
-          "It waits a fixed 500 ms for the payment mock, which sometimes answers after 600 ms on CI runners.\n\nRaising the timeout would only hide it.",
-        optimizeDraft: "fix the flaky checkout test, the sleep thing, dont just bump the timeout, other tests too? boom",
-        optimizeFirstLine: "Make checkout.spec.ts deterministic",
+          "Each plane issues its own draw call and allocates vectors every frame.\n\nMissiles also drift between WebSocket ticks.",
+        optimizeDraft: "flight sim drops to 12 fps with 30 planes, fix render loop & hitreg boom",
+        optimizeFirstLine: "30 planes dogfighting",
         optimizeOutput: enOptimizeOutput,
       },
       {
         language: "zh",
-        session: "排查重复扣款",
-        question: "为什么有用户结账时被扣了两次款？",
+        session: "排查 MenuGen 上线卡顿",
+        question: "为什么 MenuGen 拍糊菜单就卡死，付完款积分也不到账？",
         header: ["位置", "原因"],
         rows: [
-          ["`src/payments/charge.ts:88`", "重试时未携带幂等键，重复发起扣款"],
-          ["`src/api/checkout.ts:41`", "接口没有拒绝重复的 POST 请求"],
-          ["`src/ui/PayButton.tsx:23`", "请求进行中按钮仍可点击"],
+          ["`src/images/streamDish.ts:42`", "菜品图逐张串行等待，没有流式并发输出"],
+          ["`src/vision/parseMenu.ts:64`", "低对比度模糊菜单直接丢菜，未触发重识"],
+          ["`src/api/stripeWebhook.ts:29`", "Stripe 结账跳转后未解锁用户额度"],
         ],
-        suggestions: ["src/payments/charge.ts:88", "src/api/checkout.ts:41", "src/ui/PayButton.tsx:23"],
-        prefix: "先修重试问题：",
+        suggestions: ["src/images/streamDish.ts:42", "src/vision/parseMenu.ts:64", "src/api/stripeWebhook.ts:29"],
+        prefix: "先修串行等待：",
         query: "src",
         prompts: [
-          "审查暂存区改动，找出缺陷、竞态和遗漏的测试，并标注文件和行号。",
-          "审查公共 API 变更。\n标出破坏性改动，并起草 CHANGELOG 条目。",
-          "像资深工程师一样审查：\n1. 正确性、竞态与边界情况\n2. 命名与 API 设计\n3. 缺失的测试，给出具体用例",
+          "验收按 autoresearch 循环：跑基准，有提升才保留，退化立刻回滚。",
+          "验收先跑无头浏览器实测。\n点通核心流程，清掉控制台报错后再汇报完成。",
+          "验收上线清单：\n1. 登录态、支付回调与重试幂等性\n2. 串行接口瀑布流与慢查询\n3. 缺失的回归测试，补成具体用例",
         ],
-        librarySession: "发布扣款修复",
-        context: "幂等键已加上，测试也通过了，下一步？",
-        response: "开 PR 前先把改动过一遍。\n\n然后更新 CHANGELOG。",
-        savedQuery: "审查",
-        optimizeSession: "修复不稳定的结账测试",
-        optimizeQuestion: "为什么 checkout.spec.ts 在 CI 上大约每 20 次失败一次？",
-        optimizeAnswer: "它固定等待支付 mock 500 ms，而 CI 机器上 mock 有时 600 ms 才返回。\n\n调大超时只会掩盖问题。",
-        optimizeDraft: "修下那个不稳定的结账测试，就是 sleep 那块，别光调大超时，其他测试是不是也这样 boom",
-        optimizeFirstLine: "让 checkout.spec.ts 变得确定",
+        librarySession: "发布 MenuGen v1",
+        context: "流式出图和 Stripe 回调都接好了，下一步？",
+        response: "上线前先跑一轮最终验证循环。\n\n只保留指标真正提升的改动。",
+        savedQuery: "验收",
+        optimizeSession: "修复飞行模拟混战掉帧",
+        optimizeQuestion: "为什么网页飞行模拟一到 30 架飞机混战就掉到 12 帧？",
+        optimizeAnswer: "每架飞机单独提交 draw call，而且每帧都在重复分配向量对象。\n\nWebSocket 同步间隔也让导弹出现漂移。",
+        optimizeDraft: "网页飞行模拟 30 架飞机混战掉到 12 帧，修下渲染循环和导弹命中 boom",
+        optimizeFirstLine: "30 架飞机混战掉到 12 帧",
         optimizeOutput: zhOptimizeOutput,
       },
     ]
@@ -658,7 +676,7 @@ async function main() {
       const optimizeUnselected = await capture(`optimize-${example.language}-unselected`)
       assertSuggestionColors(optimizeUnselected, -1)
       assert.match(optimizeUnselected.frame, /↑↓ select/)
-      child.write("\x1b[B\x1b[B")
+      child.write("\x1b[B\x1b[B\x1b[B")
       const optimizeMenu = await capture(`optimize-${example.language}`)
       assert.equal(optimizeMenu.layout.filter((menu) => menu.visible).length, 1)
       assert.deepEqual(
@@ -666,27 +684,28 @@ async function main() {
         [1, 1, 1, 1],
       )
       assert.ok(optimizeMenu.frame.includes("✨ Clarify & structure"))
-      assert.ok(optimizeMenu.frame.includes("🔥 Deeper, not bigger"))
-      assert.ok(optimizeMenu.frame.includes("🚀 Unreal, yet provable"))
-      assert.ok(optimizeMenu.frame.includes("🤬 Get back to work"))
-      assert.ok(optimizeMenu.frame.includes("from @felixrieseberg"))
-      assert.ok(optimizeMenu.frame.includes("from @poteto"))
-      assert.ok(optimizeMenu.frame.includes("from @xQc"))
+      assert.ok(optimizeMenu.frame.includes("🔬 Deeper, not bigger"))
+      assert.ok(optimizeMenu.frame.includes("🚀 A little delusional"))
+      assert.ok(optimizeMenu.frame.includes("🤬 F*** it, swarm it"))
+      assert.ok(optimizeMenu.frame.includes("@felixrieseberg"))
+      assert.ok(optimizeMenu.frame.includes("@poteto"))
+      assert.ok(optimizeMenu.frame.includes("@xQc"))
+      assert.ok(!optimizeMenu.frame.includes("from @felixrieseberg"))
       const optimizeRows = optimizeMenu.layout.find((menu) => menu.visible).rows
       assert.equal(optimizeRows[0].cells.length, 2, "Clarify & structure omits author attribution")
       assert.equal(optimizeRows[1].cells.length, 3, "Deeper, not bigger shows right-hand author column")
-      assert.equal(optimizeRows[2].cells.length, 3, "Unreal, yet provable shows right-hand author column")
-      assert.equal(optimizeRows[3].cells.length, 3, "Get back to work shows right-hand author column")
+      assert.equal(optimizeRows[2].cells.length, 3, "A little delusional shows right-hand author column")
+      assert.equal(optimizeRows[3].cells.length, 3, "F*** it, swarm it shows right-hand author column")
       assert.equal(optimizeRows[1].cells[2].x, optimizeRows[2].cells[2].x, "Author column left-aligns attributions")
       assert.equal(optimizeRows[1].cells[2].x, optimizeRows[3].cells[2].x, "Author column aligns @xQc with @felixrieseberg")
       assert.match(optimizeMenu.frame, /enter optimize/)
-      assert.match(optimizeMenu.frame, /2\/4/)
+      assert.match(optimizeMenu.frame, /3\/4/)
       assert.ok(!optimizeMenu.frame.includes("ctrl+s save"))
       const optimizeBackground = optimizeMenu.frame.split("\n").slice(1, optimizeMenu.layout[0].y).join("\n")
       assert.ok(optimizeBackground.includes(example.optimizeQuestion))
       assert.ok(optimizeBackground.includes(example.optimizeAnswer.split("\n\n")[0]))
       assert.equal(optimizeMenu.editors.find((editor) => editor.focused).text, example.optimizeDraft)
-      assertSuggestionColors(optimizeMenu, 1)
+      assertSuggestionColors(optimizeMenu, 2)
       child.write("\r")
       let previewReady = false
       for (let attempt = 0; attempt < 30; attempt++) {
@@ -697,16 +716,43 @@ async function main() {
         }
       }
       assert.ok(previewReady, `Optimize preview dialog did not become ready for ${example.language}`)
+      // Switch via Tab from cached Delusional (@poteto) to Swarm it (@xQc) so screenshots show both personas and the cached tab dot.
+      child.write("\t")
+      let swarmReady = false
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await sleep(200)
+        if ((await command("inspect")).frame.includes(example.optimizeFirstLine)) {
+          swarmReady = true
+          break
+        }
+      }
+      assert.ok(swarmReady, `Swarm preview did not become ready for ${example.language}`)
       await sleep(250)
       const optimizePreview = await capture(`optimize-preview-${example.language}`)
-      assert.match(optimizePreview.frame, /ocboom · Deeper, not bigger/)
+      assert.match(optimizePreview.frame, /ocboom · Optimize prompt/)
+      assert.match(optimizePreview.frame, /F\*\*\* it, swarm it/)
+      assert.ok(optimizePreview.frame.includes("🚀 Delusional ·"), "Previously generated tab displays cached marker")
+      const previewLines = optimizePreview.frame.split("\n")
+      const headerLine = previewLines.findIndex((line) => line.includes("ocboom · Optimize prompt"))
+      const tabLine = previewLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Swarm it"))
+      const modeTitleLine = previewLines.findIndex((line) => line.includes("F*** it, swarm it"))
+      assert.ok(
+        headerLine >= 0 && tabLine > headerLine && modeTitleLine > tabLine,
+        "Preview dialog renders header above tab bar and tab bar above active mode title",
+      )
       assert.ok(optimizePreview.frame.includes(example.optimizeFirstLine))
-      assert.ok(optimizePreview.frame.includes("3. "))
-      assert.ok(!optimizePreview.frame.includes("Hidden step 1-4 analysis"))
-      assert.ok(!optimizePreview.frame.includes("from @felixrieseberg"), "Preview metadata omits author attribution")
+      assert.ok(optimizePreview.frame.includes("mega cook") || optimizePreview.frame.includes("拉满猛干"))
+      assert.ok(!optimizePreview.frame.includes("Agent A"), "xQc mode stays spoken-rant prose without PM bullet lists")
+      assert.ok(!optimizePreview.frame.includes("Hidden swarm analysis"))
+      assert.ok(!optimizePreview.frame.includes("@xQc"), "Preview metadata omits author attribution")
+      assert.match(optimizePreview.frame, /✨ Clarify/)
+      assert.match(optimizePreview.frame, /🔬 Deeper/)
+      assert.match(optimizePreview.frame, /🚀 Delusional/)
+      assert.match(optimizePreview.frame, /🤬 Swarm it/)
       assert.match(optimizePreview.frame, /esc discard/)
       assert.match(optimizePreview.frame, /ctrl\+e edit/)
       assert.match(optimizePreview.frame, /ctrl\+s save/)
+      assert.match(optimizePreview.frame, /r regenerate/)
       assert.match(optimizePreview.frame, /enter replace/)
       const footerLine = optimizePreview.colors.find((line) =>
         line.spans.map((span) => span.text).join("").includes("enter replace"),
@@ -1531,9 +1577,9 @@ async function main() {
   child.write("\x7fmessy home draft boom")
   const boomHome = await capture("optimize-home-menu")
   assert.match(boomHome.frame, /✨ Clarify & structure/)
-  assert.match(boomHome.frame, /🔥 Deeper, not bigger/)
-  assert.match(boomHome.frame, /🚀 Unreal, yet provable/)
-  assert.match(boomHome.frame, /🤬 Get back to work/)
+  assert.match(boomHome.frame, /🔬 Deeper, not bigger/)
+  assert.match(boomHome.frame, /🚀 A little delusional/)
+  assert.match(boomHome.frame, /🤬 F\*\*\* it, swarm it/)
   assertSuggestionColors(boomHome, -1)
   child.write("\x1b[B")
   const boomSelected = await capture("optimize-home-selected")
@@ -1642,15 +1688,46 @@ async function main() {
   await command("dispatch", { id: "ocboom.rage" })
   await sleep(600)
   const ragePreview = await capture("optimize-rage-palette")
-  assert.match(ragePreview.frame, /ocboom · Get back to work/)
+  assert.match(ragePreview.frame, /ocboom · Optimize prompt/)
+  assert.match(ragePreview.frame, /F\*\*\* it, swarm it/)
   assert.match(ragePreview.frame, /Rage prompt output/)
+  assert.ok(!ragePreview.frame.includes("Hidden swarm analysis"))
+  const rageLines = ragePreview.frame.split("\n")
+  const rageHeaderRow = rageLines.findIndex((line) => line.includes("ocboom · Optimize prompt"))
+  const rageTabRow = rageLines.findIndex((line) => line.includes("✨ Clarify") && line.includes("🤬 Swarm it"))
+  const rageTitleRow = rageLines.findIndex((line) => line.includes("F*** it, swarm it"))
+  assert.ok(
+    rageHeaderRow >= 0 && rageTabRow > rageHeaderRow && rageTitleRow > rageTabRow,
+    "Preview dialog orders header -> tab bar -> active mode title",
+  )
+  const countBeforeTab = optimizeRequests.length
+  // Tab switches from rage -> clarify (fetches once), Shift+Tab returns to rage (served from cache without a new request).
+  child.write("\t")
+  await sleep(600)
+  const tabbedClarify = await capture("optimize-tabbed-clarify")
+  assert.match(tabbedClarify.frame, /ocboom · Optimize prompt/)
+  assert.match(tabbedClarify.frame, /Clarify & structure/)
+  assert.ok(tabbedClarify.frame.includes("🤬 Swarm it ·"))
+  assert.match(tabbedClarify.frame, /Clarified prompt output/)
+  assert.equal(optimizeRequests.length, countBeforeTab + 1)
+  child.write("\x1b[Z")
+  await sleep(250)
+  const tabbedBackRage = await capture("optimize-tabbed-back-rage")
+  assert.match(tabbedBackRage.frame, /ocboom · Optimize prompt/)
+  assert.match(tabbedBackRage.frame, /F\*\*\* it, swarm it/)
+  assert.match(tabbedBackRage.frame, /Rage prompt output/)
+  assert.equal(optimizeRequests.length, countBeforeTab + 1, "Returning to a previously generated mode reuses the dialog cache")
+  // Pressing r regenerates the active mode even when cached.
+  child.write("r")
+  await sleep(600)
+  assert.equal(optimizeRequests.length, countBeforeTab + 2, "Regenerate bypasses cache and re-runs the active mode")
   child.write("\x1b")
   await sleep(200)
   assert.equal(
     (await capture("optimize-rage-discarded")).editors.find((editor) => editor.focused).text,
     "palette draft",
   )
-  assert.ok(optimizeRequests.length >= 5)
+  assert.ok(optimizeRequests.length >= 7)
 
   const loaded = await command("inspect")
   for (const id of ["ocboom.optimize", "ocboom.deepen", "ocboom.ambitious", "ocboom.rage"])

@@ -1,31 +1,48 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import type { ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
+import { TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "@opentui/solid"
-import { createSignal, Match, onCleanup, onMount, Switch, untrack } from "solid-js"
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack } from "solid-js"
+import { avatarImage, supportsGraphics } from "./avatar"
 import type { Snapshot } from "./composer"
 import { copy } from "./copy"
 import { DialogBody, DialogFooter, DialogHeader, closeOnAbort, type DialogAction } from "./dialog"
 import type { Library } from "./library"
 import { generateOptimizedPrompt, prepareOptimizeInput, type OptimizeMode } from "./optimize"
 
-const MODE_COPY = {
-  clarify: {
-    title: copy.clarifyDialogTitle,
+const MODES = [
+  {
+    mode: "clarify" as const,
+    icon: "✨",
+    tab: copy.clarifyTab,
+    detail: copy.optimizeDetail,
+    title: copy.optimizeTitle,
     status: copy.optimizingStatus,
   },
-  deeper: {
-    title: copy.deeperDialogTitle,
+  {
+    mode: "deeper" as const,
+    icon: "🔬",
+    tab: copy.deeperTab,
+    detail: copy.deepenDetail,
+    title: copy.deepenTitle,
     status: copy.deepeningStatus,
   },
-  ambitious: {
-    title: copy.ambitiousDialogTitle,
+  {
+    mode: "ambitious" as const,
+    icon: "🚀",
+    tab: copy.ambitiousTab,
+    detail: copy.ambitiousDetail,
+    title: copy.ambitiousTitle,
     status: copy.escalatingStatus,
   },
-  rage: {
-    title: copy.rageDialogTitle,
+  {
+    mode: "rage" as const,
+    icon: "🤬",
+    tab: copy.rageTab,
+    detail: copy.rageDetail,
+    title: copy.rageTitle,
     status: copy.ragingStatus,
   },
-} as const
+] as const
 
 export function optimizeDialog(
   context: Context,
@@ -38,7 +55,6 @@ export function optimizeDialog(
 ) {
   if (signal.aborted) return
   const prepared = prepareOptimizeInput(target, stripBoom)
-  const labels = MODE_COPY[mode]
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setInterval> | undefined
 
@@ -59,6 +75,12 @@ export function optimizeDialog(
     const dimensions = useTerminalDimensions()
     const dialog = context.theme.surface("dialog")
     const narrow = () => dimensions().width < 60
+    const [graphics, setGraphics] = createSignal(supportsGraphics(context.renderer))
+    const refreshGraphics = () => setGraphics(supportsGraphics(context.renderer))
+    context.renderer.on("capabilities", refreshGraphics)
+    onCleanup(() => context.renderer.off("capabilities", refreshGraphics))
+    const [activeMode, setActiveMode] = createSignal<OptimizeMode>(mode)
+    const [cachedModes, setCachedModes] = createSignal<readonly OptimizeMode[]>([])
     const [status, setStatus] = createSignal<"loading" | "ready" | "editing" | "error">("loading")
     const [elapsed, setElapsed] = createSignal(0)
     const [result, setResult] = createSignal("")
@@ -66,12 +88,33 @@ export function optimizeDialog(
     const [saving, setSaving] = createSignal(false)
     const [lines, setLines] = createSignal(1)
     const [rows, setRows] = createSignal(3)
+    const cache = new Map<OptimizeMode, string>()
     let scroll: ScrollBoxRenderable
     let body: TextareaRenderable | undefined
 
-    const start = () => {
+    const active = () => MODES.find((item) => item.mode === activeMode())!
+    const modelName = () => context.ui.model.current()?.modelID
+    const showAvatar = () =>
+      graphics() && dimensions().width >= 80 && dimensions().height >= 24 && status() !== "editing"
+
+    const start = (targetMode = activeMode(), force = false) => {
       stopRequest()
       if (signal.aborted) return
+      if (!force) {
+        const cached = cache.get(targetMode)
+        if (cached !== undefined) {
+          setError("")
+          setResult(cached)
+          setLines(cached.split("\n").length)
+          setStatus("ready")
+          scroll?.scrollTo(0)
+          return
+        }
+      }
+      if (force) {
+        cache.delete(targetMode)
+        setCachedModes([...cache.keys()])
+      }
       const current = new AbortController()
       controller = current
       setElapsed(0)
@@ -82,7 +125,7 @@ export function optimizeDialog(
         context,
         {
           sessionID: target.session,
-          mode,
+          mode: targetMode,
           draft: prepared.draft,
           attachments: prepared.attachments,
         },
@@ -91,6 +134,8 @@ export function optimizeDialog(
         (text) => {
           if (current.signal.aborted || signal.aborted) return
           stopRequest()
+          cache.set(targetMode, text)
+          setCachedModes([...cache.keys()])
           setResult(text)
           setLines(text.split("\n").length)
           setStatus("ready")
@@ -102,6 +147,17 @@ export function optimizeDialog(
           setStatus("error")
         },
       )
+    }
+
+    const switchMode = (next: OptimizeMode) => {
+      if (status() === "editing" || next === activeMode()) return
+      setActiveMode(next)
+      start(next)
+    }
+
+    const stepMode = (delta: 1 | -1) => {
+      const index = MODES.findIndex((item) => item.mode === activeMode())
+      switchMode(MODES[(index + delta + MODES.length) % MODES.length].mode)
     }
 
     const close = () => {
@@ -158,6 +214,8 @@ export function optimizeDialog(
     const leaveEdit = () => {
       if (status() !== "editing") return
       const edited = body?.plainText ?? result()
+      cache.set(activeMode(), edited)
+      setCachedModes([...cache.keys()])
       setResult(edited)
       setLines(edited.split("\n").length)
       setStatus("ready")
@@ -171,10 +229,15 @@ export function optimizeDialog(
         { bind: "down", enabled: status() === "ready", run: () => scroll.scrollBy(1) },
         { bind: "pageup", enabled: status() === "ready", run: () => scroll.scrollBy(-scroll.height) },
         { bind: "pagedown", enabled: status() === "ready", run: () => scroll.scrollBy(scroll.height) },
+        { bind: "tab", enabled: status() !== "editing", run: () => stepMode(1) },
+        { bind: "shift+tab", enabled: status() !== "editing", run: () => stepMode(-1) },
+        { bind: "left", enabled: status() !== "editing", run: () => stepMode(-1) },
+        { bind: "right", enabled: status() !== "editing", run: () => stepMode(1) },
+        { bind: "r", enabled: status() === "ready", run: () => start(activeMode(), true) },
         {
           bind: "return",
           enabled: status() === "ready" || status() === "error",
-          run: () => (status() === "error" ? start() : applyResult(result())),
+          run: () => (status() === "error" ? start(activeMode(), true) : applyResult(result())),
         },
         {
           bind: "ctrl+r",
@@ -190,20 +253,22 @@ export function optimizeDialog(
       ],
     }))
 
-    onMount(start)
+    onMount(() => start(mode))
 
     const title = () => {
       if (status() === "error") return copy.optimizeFailed
       if (status() === "editing") return copy.editPrompt
-      return labels.title
+      return copy.optimizeDialogTitle
     }
 
     const metadata = () => {
       const current = status() === "editing" ? (body?.plainText ?? result()) : result()
+      const model = modelName()
       return [
         copy.lines(current.split("\n").length),
         copy.chars(Array.from(current).length),
         ...(prepared.attachments.length ? [copy.attachmentsKept(prepared.attachments.length)] : []),
+        ...(model ? [model] : []),
       ].join(" · ")
     }
 
@@ -219,16 +284,91 @@ export function optimizeDialog(
         { title: copy.discardResult, key: "esc", run: close },
         { title: copy.edit, key: "ctrl+e", run: enterEdit },
         { title: saving() ? copy.saving : copy.save, key: saving() ? undefined : "ctrl+s", run: save, disabled: saving() },
+        { title: copy.regenerate, key: "r", run: () => start(activeMode(), true) },
       ]
     }
 
     const rightActions = (): DialogAction[] => {
-      if (status() === "error") return [{ title: copy.retry, key: "enter", run: start }]
+      if (status() === "error") return [{ title: copy.retry, key: "enter", run: () => start(activeMode(), true) }]
       if (status() === "ready") return [{ title: copy.replace, key: "enter", run: () => applyResult(result()) }]
       if (status() === "editing")
         return [{ title: copy.replace, key: "ctrl+r", run: () => applyResult(body?.plainText ?? result()) }]
       return []
     }
+
+    const tabBar = () => (
+      <box
+        flexDirection="row"
+        justifyContent="space-between"
+        gap={2}
+        flexShrink={0}
+        marginLeft={narrow() ? -2 : -4}
+        marginRight={narrow() ? -2 : -4}
+        paddingLeft={narrow() ? 2 : 4}
+        paddingRight={narrow() ? 2 : 4}
+        backgroundColor={dialog.background.raised.base}
+      >
+        <box flexDirection="row" gap={narrow() ? 1 : 2} flexShrink={1}>
+          <For each={MODES}>
+            {(item) => {
+              const selected = () => activeMode() === item.mode
+              const cached = () => cachedModes().includes(item.mode)
+              return (
+                <text
+                  onMouseUp={() => switchMode(item.mode)}
+                  wrapMode="none"
+                  flexShrink={0}
+                  fg={selected() ? dialog.text.formfield.focused : dialog.text.muted}
+                  attributes={selected() ? TextAttributes.BOLD | TextAttributes.UNDERLINE : 0}
+                >
+                  {narrow() ? item.icon : `${item.icon} ${item.tab}${!selected() && cached() ? " ·" : ""}`}
+                </text>
+              )
+            }}
+          </For>
+        </box>
+        <text fg={dialog.text.muted} wrapMode="none" flexShrink={0}>
+          tab
+        </text>
+      </box>
+    )
+
+    const modeBanner = () => (
+      <Show
+        when={showAvatar()}
+        fallback={
+          <box flexDirection="column" flexShrink={0}>
+            <text fg={dialog.text.base} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
+              {active().title}
+            </text>
+            <Show when={!narrow()}>
+              <text fg={dialog.text.muted} wrapMode="none" truncate>
+                {active().detail}
+              </text>
+            </Show>
+          </box>
+        }
+      >
+        <box flexDirection="row" gap={2} height={4} flexShrink={0}>
+          <image
+            id="ocboom.dialog.avatar"
+            source={avatarImage(context.renderer, activeMode(), dialog.background.base)}
+            width={10}
+            height={4}
+            fit="fit"
+            flexShrink={0}
+          />
+          <box flexDirection="column" justifyContent="center" flexGrow={1} minWidth={0} height={4}>
+            <text fg={dialog.text.base} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
+              {active().title}
+            </text>
+            <text fg={dialog.text.muted} wrapMode="none" truncate>
+              {active().detail}
+            </text>
+          </box>
+        </box>
+      </Show>
+    )
 
     return (
       <DialogBody context={context} narrow={narrow()}>
@@ -237,6 +377,10 @@ export function optimizeDialog(
           title={title()}
           close={() => (status() === "editing" ? leaveEdit() : close())}
         />
+        <Show when={status() !== "editing"}>
+          {tabBar()}
+          {modeBanner()}
+        </Show>
         <Switch>
           <Match when={status() === "loading"}>
             <box
@@ -247,7 +391,7 @@ export function optimizeDialog(
               flexShrink={0}
             >
               <text fg={dialog.text.muted} wrapMode="none" truncate>
-                {labels.status(elapsed())}
+                {`${active().status(elapsed())}${modelName() ? ` · ${modelName()}` : ""}`}
               </text>
             </box>
           </Match>
@@ -272,11 +416,13 @@ export function optimizeDialog(
             >
               <scrollbox
                 ref={(node) => (scroll = node)}
-                height={Math.max(1, Math.min(20, dimensions().height - (narrow() ? 18 : 13), lines()))}
+                height={Math.max(1, Math.min(18, dimensions().height - (narrow() ? 22 : showAvatar() ? 19 : 17), lines()))}
               >
                 <text
-                  onSizeChange={function () {
-                    setLines(this.virtualLineCount)
+                  ref={(node) => {
+                    const sync = () => setLines(node.virtualLineCount)
+                    node.on("line-info-change", sync)
+                    onCleanup(() => node.off("line-info-change", sync))
                   }}
                   fg={dialog.text.base}
                 >
@@ -292,7 +438,7 @@ export function optimizeDialog(
             <EditTextarea
               initial={untrack(result)}
               rows={rows()}
-              heightLimit={dimensions().height - (narrow() ? 18 : 13)}
+              heightLimit={dimensions().height - (narrow() ? 20 : 15)}
               textColor={dialog.text.base}
               backgroundColor={dialog.background.base}
               borderColor={dialog.text.formfield.focused}
