@@ -13,10 +13,9 @@
   <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=141923" alt="MIT 许可证"></a>
 </p>
 
-<p align="center"><a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/README.md">English</a> · <b>简体中文</b></p>
-
 <p align="center">
-  <a href="#末尾一个-boom四种重写风格"><code>boom</code> 风格</a> · <a href="#实录演示">实录演示</a> · <a href="#功能">功能</a> · <a href="#为什么选-ocboom">为什么选 ocboom</a> · <a href="#按键">按键</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.zh-CN.md">使用细节</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/CHANGELOG.md">更新日志</a>
+  <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/README.md">English</a> · <b>简体中文</b> &nbsp;|&nbsp;
+  <a href="#末尾一个-boom四种重写风格"><code>boom</code> 风格</a> · <a href="#实录演示">演示</a> · <a href="#功能">功能</a> · <a href="#为什么选-ocboom">为什么选</a> · <a href="#按键">按键</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.zh-CN.md">使用细节</a>
 </p>
 
 **ocboom** 是 OpenCode 终端界面插件：敲几个字就能把对话里的路径、符号、代码行、表格或常用提示词补进输入框；草稿写得太散，在末尾加个 `boom`，直接用当前模型重写成四种风格。候选默认不选中，重写也必先预览——`Enter` 照常发送，绝不替你乱发消息。
@@ -54,7 +53,7 @@ opencode plugin add @ocboom/opencode
       <th align="center" valign="top" width="25%">
         <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="108" alt="Swarm it! Zerg it! 头像"><br>
         🤬 Swarm it! Zerg it!<br>
-        <sub>灵感源自 <a href="https://x.com/xQc"><code>@xQc</code></a> <em>（整活彩蛋）</em></sub>
+        <sub>灵感源自 <a href="https://x.com/xQc"><code>@xQc</code></a> <em>（&#8288;整&#8288;活&#8288;）</em></sub>
       </th>
     </tr>
   </thead>
@@ -62,19 +61,19 @@ opencode plugin add @ocboom/opencode
     <tr>
       <td valign="top" align="left">
         <p><em>“忠实去噪，保持原意。”</em></p>
-        <p>把零散的口语草稿理清结构、保留全部约束，不扩范围、不编造细节。</p>
+        <p>理清零散草稿结构与约束，不扩范围、不编造细节。</p>
       </td>
       <td valign="top" align="left">
         <p><em>“做深，不做大。”</em></p>
-        <p>Anthropic 工程师框架：追原始源码、用真实本地工具诊断、拿独立外部证据验收。</p>
+        <p>Anthropic 工程师框架：追原始源码、跑本地诊断、拿独立证据验收。</p>
       </td>
       <td valign="top" align="left">
         <p><em>“提示词要带点妄想感。”</em></p>
-        <p>土豆姐 Lauren Tan 范式：跳出小修小补，追求数量级跃迁、砍半冗余与不可作弊的机械验收。</p>
+        <p>土豆姐 Lauren Tan 范式：跳出小修小补，追求百倍跃迁与机械硬验收。</p>
       </td>
       <td valign="top" align="left">
         <p><em>“别光开蜂群，直接虫群拉满，不许出错。”</em></p>
-        <p>xQc 直播 AI-CEO 风格：禁反问说教、直接拉满子 Agent 虫群并行猛干，烂代码推倒重写、真机跑通再汇报。</p>
+        <p>xQc 直播风格：禁反问说教、拉满子 Agent 虫群猛干，真机跑通再交差。</p>
       </td>
     </tr>
   </tbody>
@@ -87,7 +86,8 @@ opencode plugin add @ocboom/opencode
 从一个典型的 vibecoding 真实需求出发（灵感源自 Pieter Levels 单人打造的 3D 网页多人飞行模拟 `fly.pieter.com`）：
 
 ```text
-网页飞行模拟一到 30 架飞机混战就掉到 12 帧，导弹还不同步，修下渲染和联机同步，别把命中判定改坏 boom
+网页飞行模拟一到 30 架飞机混战就掉到 12 帧，导弹还不同步，
+修下渲染和联机同步，别把命中判定改坏 boom
 ```
 
 <details>
@@ -109,12 +109,12 @@ opencode plugin add @ocboom/opencode
       </td>
       <td valign="top" width="50%">
         <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-deeper.png" width="24" align="absmiddle" alt=""> <b>02 · 🔬 Deeper, not bigger</b> <sub><code>@felixrieseberg</code></sub></p>
-        <p>网页飞行模拟器在 30 架飞机混战时掉到 12 帧且导弹不同步。请在保留现有导弹命中判定的前提下，基于源码与实测数据定位并修复：</p>
+        <p>在保留现有导弹命中判定的前提下，基于源码与实测数据修复 30 机掉帧与导弹不同步：</p>
         <ol>
-          <li><strong>先读真实代码。</strong>定位本仓库中的渲染循环、飞机/网格生命周期、WebSocket tick 同步以及导弹命中判定代码，读取 <code>package.json</code> 确认已有依赖。若本地无法启动联机测试，先明确说明缺少什么，不要猜测。</li>
-          <li><strong>先量化再动手。</strong>构造 30 架 AI 飞机的混战压测场景（临时脚本不提交），用 DevTools Performance 与 Memory 录制基线：记录 p95 帧耗时、每帧 draw call、每帧对象分配与 GC 停顿、WebSocket tick 抖动，并标注具体 <code>file:line</code>。</li>
-          <li><strong>实施最小、有证据支撑的修复</strong>（如实例化合批、向量对象池、客户端插值与权威 tick 对齐）；若有竞选方案先做小原型实测决定，不做无关重构。</li>
-          <li><strong>用独立证据验收。</strong>对比优化前后同场景 30 机 trace（稳定帧率与有界 draw call），并运行覆盖高速目标与延迟抖动的确定性命中回归测试。</li>
+          <li><strong>先读真实代码。</strong>定位渲染循环、网格生命周期、WebSocket tick 同步、命中判定与 <code>package.json</code>；本地无法启服时直接说明缺少什么，不要猜测。</li>
+          <li><strong>先量化再动手。</strong>录制 30 架 AI 飞机混战的 DevTools Performance 与 Memory 基线（p95 帧耗时、draw call、GC 停顿、tick 抖动），标出具体 <code>file:line</code>。</li>
+          <li><strong>实施最小、有证据支撑的修复</strong>（如实例化合批、向量对象池、权威 tick 对齐），竞选方案先测再定，不做无关重构。</li>
+          <li><strong>用独立证据验收。</strong>对比优化前后 30 机 trace，并跑通高速目标与高延迟下的确定性命中回归测试。</li>
         </ol>
       </td>
     </tr>

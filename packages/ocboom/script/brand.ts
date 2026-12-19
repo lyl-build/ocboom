@@ -503,7 +503,7 @@ function social() {
       `<rect x="${x + 22}" y="${y}" width="${cardW - 44}" height="2" rx="1" fill="url(#card-bar-${persona.key})"/>` +
       `</g>` +
       `<rect x="${x + 0.6}" y="${y + 0.6}" width="${cardW - 1.2}" height="${cardH - 1.2}" rx="15.4" fill="none" stroke="url(#card-edge-${persona.key})" stroke-width="1.2"/>` +
-      `<g opacity="0.72">${textBold(persona.index, x + 16, y + 25, 10.5, persona.ring.mid)}</g>` +
+      `<g opacity="0.88">${textBold(persona.index, x + 16, y + 26, 11, persona.ring.hi)}</g>` +
       `<image href="data:image/png;base64,${circularAvatars.get(persona.key)!.embed}" x="${round(cx - avatarSize / 2)}" y="${y + 20}" width="${avatarSize}" height="${avatarSize}"/>` +
       textBold(persona.label, cx - labelW / 2, y + 148, 16, p.ink) +
       textRegular(persona.detail, cx - detailW / 2, y + 174, 12.2, p.muted) +

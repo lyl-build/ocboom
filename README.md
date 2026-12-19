@@ -13,10 +13,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=141923" alt="MIT license"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
-
 <p align="center">
-  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#why-ocboom">Why ocboom</a> · <a href="#keys">Keys</a> · <a href="docs/usage.md">Usage details</a> · <a href="CHANGELOG.md">Changelog</a>
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp;
+  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#why-ocboom">Why ocboom</a> · <a href="#keys">Keys</a> · <a href="docs/usage.md">Usage</a>
 </p>
 
 **ocboom** is an OpenCode TUI plugin for the parts of prompting you'd rather not type twice. Pull inline paths, symbols, code lines, tables, or saved prompts into your draft with a few keystrokes—or append `boom` to turn a rough draft into four distinct prompting styles using your active model. Nothing is auto-selected or auto-sent; `Enter` still sends.
@@ -25,7 +24,7 @@
 opencode plugin add @ocboom/opencode
 ```
 
-<p><sub>Requires <b>OpenCode 2.3.0+</b> · Uses your active OpenCode model · Zero extra API keys · <a href="#compatibility">Update, uninstall &amp; offline install</a></sub></p>
+<p><sub>Requires <b>OpenCode 2.3.0+</b> · Uses your active model · Zero extra API keys · <a href="#compatibility">Update, uninstall &amp; offline install</a></sub></p>
 
 ---
 
@@ -66,15 +65,15 @@ Write the messy version first, append `boom` after a space or newline, and pick 
       </td>
       <td valign="top" align="left">
         <p><em>“I want a deeper version of this task, not a bigger one.”</em></p>
-        <p>Anthropic engineer framework: pushes for primary sources, real local diagnostics, and independent verification instead of surface summaries.</p>
+        <p>Anthropic engineer framework: demands primary sources, local diagnostics, and independent checks.</p>
       </td>
       <td valign="top" align="left">
         <p><em>“Your prompts should feel a little delusional.”</em></p>
-        <p>Lauren Tan's paradigm: breaks timid local patches with 100× leaps, first-principles cuts, property tests, and uncheatable mechanical proof.</p>
+        <p>Lauren Tan's paradigm: replaces timid patches with 100× leaps, first-principles cuts, and mechanical proof.</p>
       </td>
       <td valign="top" align="left">
         <p><em>“Don't just swarm it—zerg it. Make no mistakes.”</em></p>
-        <p>xQc live-stream AI-CEO cadence: bans clarifying questions and bad band-aids, unleashes 10× parallel subagents, and demands live playtest proof.</p>
+        <p>xQc live-stream style: bans clarifying questions, unleashes 10× subagent swarms, demands live playtests.</p>
       </td>
     </tr>
   </tbody>
@@ -87,8 +86,8 @@ Write the messy version first, append `boom` after a space or newline, and pick 
 Starting from one messy vibecoding draft (think Pieter Levels' browser multiplayer flight sim, `fly.pieter.com`):
 
 ```text
-my browser flight sim drops to 12 fps when 30 planes dogfight and missiles desync,
-fix rendering and netcode without breaking hit detection boom
+my browser flight sim drops to 12 fps with 30 planes and missiles
+desync, fix rendering and netcode without breaking hitreg boom
 ```
 
 <details>
@@ -110,12 +109,12 @@ fix rendering and netcode without breaking hit detection boom
       </td>
       <td valign="top" width="50%">
         <p><img src="docs/brand/avatar-deeper.png" width="24" align="absmiddle" alt=""> <b>02 · 🔬 Deeper, not bigger</b> <sub><code>@felixrieseberg</code></sub></p>
-        <p>Our browser flight simulator drops to 12 fps with ~30 planes dogfighting and missiles desync across clients. Diagnose and fix both without breaking missile hit detection—work from primary sources and measurements:</p>
+        <p>Diagnose and fix the 12 fps 30-plane lag and missile desync without breaking hit detection—grounded in primary sources:</p>
         <ol>
-          <li><strong>Inspect the real code first.</strong> Read the render loop, scene/mesh lifecycle, WebSocket tick handler, and hit-detection code in this repo (plus <code>package.json</code> / lockfile so we only use installed libs). If you cannot run a local match, state what is missing instead of guessing.</li>
-          <li><strong>Profile before editing.</strong> Spawn a 30-bot dogfight fixture (keep temporary harnesses out of git) and record a DevTools Performance + Memory trace: frame time p95, draw calls per frame, per-frame allocations/GC pauses, and WebSocket tick jitter with exact <code>file:line</code> citations.</li>
-          <li><strong>Implement minimal, evidence-backed fixes</strong> (e.g., instanced meshes, pooled vectors, client interpolation / authoritative tick reconciliation). Prototype if two designs compete and pick by measurement; no unrelated refactors.</li>
-          <li><strong>Prove with outside checks.</strong> Compare before/after 30-bot traces (steady frame budget, bounded draw calls) and run deterministic hit-detection regression tests covering moving targets and high-latency ticks.</li>
+          <li><strong>Read the real code first.</strong> Inspect the render loop, mesh lifecycle, WebSocket tick sync, hit-detection code, and <code>package.json</code>. If a local match cannot run, state what is missing instead of guessing.</li>
+          <li><strong>Profile before editing.</strong> Capture a 30-bot dogfight DevTools Performance + Memory trace (p95 frame time, draw calls, GC pauses, tick jitter) with exact <code>file:line</code> citations.</li>
+          <li><strong>Ship minimal, evidence-backed fixes</strong> (e.g., instanced meshes, pooled vectors, authoritative tick reconciliation); benchmark competing designs locally with no unrelated refactors.</li>
+          <li><strong>Verify externally.</strong> Compare before/after 30-bot traces and pass deterministic hit-detection tests under moving targets and high latency.</li>
         </ol>
       </td>
     </tr>

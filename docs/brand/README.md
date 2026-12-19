@@ -1,6 +1,6 @@
 # ocboom brand assets
 
-English · [简体中文](#ocboom-品牌素材)
+[← Back to README](../../README.md) · **English** · [简体中文](#ocboom-品牌素材)
 
 <p align="center">
   <picture>
@@ -144,6 +144,8 @@ Assets use the project's [MIT license](../../LICENSE). Font outlines are used un
 ---
 
 ## ocboom 品牌素材
+
+[← 返回 README](../../README.zh-CN.md) · [English](#ocboom-brand-assets) · **简体中文**
 
 <p align="center">
   <picture>
