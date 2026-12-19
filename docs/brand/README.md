@@ -15,23 +15,35 @@ Every generated file in this directory—plus [`packages/ocboom/src/avatar-data.
 
 ## Visual showcase
 
-### Mark & wordmark
+### Mark, wordmark & avatar
 
-<table>
-  <tr>
-    <td align="center" width="120">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="icon-dark.svg">
-        <img src="icon-light.svg" width="64" height="64" alt="ocboom icon">
-      </picture>
-    </td>
-    <td align="left">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="wordmark-dark.svg">
-        <img src="wordmark-light.svg" height="44" alt="ocboom wordmark">
-      </picture>
-    </td>
-  </tr>
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="center" width="28%">Icon</th>
+      <th align="center" width="44%">Wordmark</th>
+      <th align="center" width="28%">Avatar (GitHub / npm)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="icon-dark.svg">
+          <img src="icon-light.svg" width="64" height="64" alt="ocboom icon">
+        </picture>
+      </td>
+      <td align="center">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="wordmark-dark.svg">
+          <img src="wordmark-light.svg" height="44" alt="ocboom wordmark">
+        </picture>
+      </td>
+      <td align="center">
+        <img src="avatar.png" width="64" height="64" alt="ocboom full-bleed avatar">
+      </td>
+    </tr>
+  </tbody>
 </table>
 
 ### Persona avatars (cool-to-hot escalation)
@@ -41,22 +53,22 @@ The four circular portraits progress from cool slate to redline crimson—render
 <table width="100%">
   <thead>
     <tr>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="avatar-clarify.png" width="96" alt="Clarify &amp; structure avatar"><br>
         01 · Clarify &amp; structure<br>
         <sub><code>#9FB0C8</code> · <code>ocboom</code></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="avatar-deeper.png" width="96" alt="Deeper, not bigger avatar"><br>
         02 · Deeper, not bigger<br>
         <sub><code>#6EA2F7</code> · <code>@felixrieseberg</code></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="avatar-delusional.png" width="96" alt="A little delusional avatar"><br>
         03 · A little delusional<br>
         <sub><code>#EBA93E</code> · <code>@poteto</code></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="avatar-swarm.png" width="96" alt="Swarm it! Zerg it! avatar"><br>
         04 · Swarm it! Zerg it!<br>
         <sub><code>#E85D66</code> · <code>@xQc</code></sub>

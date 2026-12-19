@@ -36,22 +36,22 @@ Write the messy version first, append `boom` after a space or newline, and pick 
 <table width="100%">
   <thead>
     <tr>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="docs/brand/avatar-clarify.png" width="108" alt="Clarify &amp; structure avatar"><br>
         ✨ Clarify &amp; structure<br>
         <sub><code>ocboom</code></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="docs/brand/avatar-deeper.png" width="108" alt="Deeper, not bigger avatar"><br>
         🔬 Deeper, not bigger<br>
         <sub>Inspired by <a href="https://x.com/felixrieseberg"><code>@felixrieseberg</code></a></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="docs/brand/avatar-delusional.png" width="108" alt="A little delusional avatar"><br>
         🚀 A little delusional<br>
-        <sub>Inspired by <a href="https://x.com/poteto"><code>@poteto</code></a> (Lauren Tan)</sub>
+        <sub>Inspired by <a href="https://x.com/poteto"><code>@poteto</code></a></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="docs/brand/avatar-swarm.png" width="108" alt="Swarm it! Zerg it! avatar"><br>
         🤬 Swarm it! Zerg it!<br>
         <sub>Inspired by <a href="https://x.com/xQc"><code>@xQc</code></a> <em>(for fun)</em></sub>
@@ -70,7 +70,7 @@ Write the messy version first, append `boom` after a space or newline, and pick 
       </td>
       <td valign="top" align="left">
         <p><em>“Your prompts should feel a little delusional.”</em></p>
-        <p>Breaks timid local patches with 100× leaps, first-principles cuts, property tests, and uncheatable mechanical proof.</p>
+        <p>Lauren Tan's paradigm: breaks timid local patches with 100× leaps, first-principles cuts, property tests, and uncheatable mechanical proof.</p>
       </td>
       <td valign="top" align="left">
         <p><em>“Don't just swarm it—zerg it. Make no mistakes.”</em></p>
@@ -87,7 +87,8 @@ Write the messy version first, append `boom` after a space or newline, and pick 
 Starting from one messy vibecoding draft (think Pieter Levels' browser multiplayer flight sim, `fly.pieter.com`):
 
 ```text
-my browser flight sim drops to 12 fps when 30 planes dogfight and missiles desync, fix rendering and netcode without breaking hit detection boom
+my browser flight sim drops to 12 fps when 30 planes dogfight and missiles desync,
+fix rendering and netcode without breaking hit detection boom
 ```
 
 <details>
@@ -163,11 +164,6 @@ After installing and restarting OpenCode, try either flow right away:
 Append `boom` after whitespace—or trigger any mode from Command palette → **ocboom**—to inspect rewrites before replacing your draft. On terminals with Kitty or Sixel pixel graphics (such as Kitty, Ghostty, WezTerm, or Foot), each mode renders its inline portrait right beside the picker and preview header; press <kbd>Tab</kbd> in the top bar to switch styles on the same draft without re-running cached modes.
 
 <p align="center">
-  <img src="docs/optimize-en-framed.png" width="790" alt="ocboom boom rewrite menu showing the four modes with inline @poteto portrait on a flight-sim lag draft"><br>
-  <sub>Four-mode <code>boom</code> picker with aligned handles and live inline portrait on Kitty/Sixel terminals.</sub>
-</p>
-
-<p align="center">
   <img src="docs/optimize-preview-en-framed.png" width="790" alt="ocboom rewrite preview dialog with top mode tab bar, cached Delusional dot, inline @xQc portrait, and spoken-rant swarm rewrite"><br>
   <sub>Preview dialog: top mode tabs with cached indicator (<code>·</code>), active mode banner, inline portrait, and <code>R</code> to regenerate.</sub>
 </p>
@@ -201,6 +197,7 @@ Keep the instructions you reuse on every build—like a Karpathy-style `autorese
 ## Keys
 
 Type **3 English letters**, **2 Chinese characters**, or a **path/symbol token** for suggestions, or append `boom` after whitespace to rewrite a draft.
+
 💬 conversation fragment · ⭐ full saved prompt · ✨ / 🔬 / 🚀 / 🤬 rewrite preview.
 
 | Context | Action | Shortcut |
@@ -208,7 +205,7 @@ Type **3 English letters**, **2 Chinese characters**, or a **path/symbol token**
 | **Menu** | Select and insert / run | <kbd>↑</kbd>/<kbd>↓</kbd>, then <kbd>Enter</kbd> |
 | **Menu** | Save the selected suggestion | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | **Menu** | Close suggestions (3s pause) / toggle manually | <kbd>Esc</kbd> / <kbd>F12</kbd> |
-| **`boom`** | Rewrite rough draft | Append `boom` (or Command palette → **ocboom**) |
+| **Draft** | Rewrite rough draft | Append `boom` (or Command palette → **ocboom**) |
 | **Preview** | Switch mode / regenerate | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> (<kbd>←</kbd>/<kbd>→</kbd>) · <kbd>R</kbd> |
 | **Preview** | Replace draft (or retry on error) / discard | <kbd>Enter</kbd> / <kbd>Esc</kbd> |
 | **Preview** | Edit inline / save without closing | <kbd>Ctrl</kbd>+<kbd>E</kbd> (<kbd>Ctrl</kbd>+<kbd>R</kbd> to apply) · <kbd>Ctrl</kbd>+<kbd>S</kbd> |
@@ -219,7 +216,7 @@ The menu shows up to eight rows, with up to three preview rows per match. Conver
 
 ## Compatibility
 
-| | Supported |
+| Requirement | Supported |
 | --- | --- |
 | OpenCode | 2.3.0 or later (TUI only) |
 | OpenTUI | 0.8.4 or later |

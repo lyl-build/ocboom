@@ -36,22 +36,22 @@ opencode plugin add @ocboom/opencode
 <table width="100%">
   <thead>
     <tr>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-clarify.png" width="108" alt="Clarify &amp; structure 头像"><br>
         ✨ Clarify &amp; structure<br>
         <sub><code>ocboom</code></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-deeper.png" width="108" alt="Deeper, not bigger 头像"><br>
         🔬 Deeper, not bigger<br>
         <sub>灵感源自 <a href="https://x.com/felixrieseberg"><code>@felixrieseberg</code></a></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-delusional.png" width="108" alt="A little delusional 头像"><br>
         🚀 A little delusional<br>
         <sub>灵感源自 <b>土豆姐</b> <a href="https://x.com/poteto"><code>@poteto</code></a></sub>
       </th>
-      <th align="center" width="25%">
+      <th align="center" valign="top" width="25%">
         <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="108" alt="Swarm it! Zerg it! 头像"><br>
         🤬 Swarm it! Zerg it!<br>
         <sub>灵感源自 <a href="https://x.com/xQc"><code>@xQc</code></a> <em>（整活彩蛋）</em></sub>
@@ -163,11 +163,6 @@ opencode plugin add @ocboom/opencode
 草稿末尾加 `boom`——或从命令面板 → **ocboom** 触发——即可在预览弹窗中查看重写结果。在支持 Kitty / Sixel 真像素图形协议的终端中（如 Kitty、Ghostty、WezTerm、Foot），菜单右侧与预览弹窗模式区还会直接呈现对应风格的原创手绘头像；按顶部导航条的 <kbd>Tab</kbd> 即可横向切换对比，已生成结果自动缓存不重跑。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/optimize-zh-framed.png" width="790" alt="ocboom boom 重写菜单：在飞行模拟掉帧草稿上展示四种模式与右侧土豆姐 @poteto 手绘头像"><br>
-  <sub>四模式 <code>boom</code> 菜单：三列对齐署名，在 Kitty / Sixel 终端右侧随选中项实时切换手绘头像。</sub>
-</p>
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/optimize-preview-zh-framed.png" width="790" alt="ocboom 重写预览弹窗：顶部全宽模式 Tab 栏、已缓存 Delusional 标记、@xQc 抬手头像与直播口语连珠炮重写结果"><br>
   <sub>重写预览弹窗：顶部全宽模式导航、已缓存标记（<code>·</code>）、当前模式手绘头像与按 <code>R</code> 重新生成。</sub>
 </p>
@@ -201,6 +196,7 @@ opencode plugin add @ocboom/opencode
 ## 按键
 
 输入 **3 个英文字母**、**2 个汉字**或**路径/符号前缀**即可触发建议，或在草稿末尾加空格输入 `boom` 触发重写。
+
 💬 对话片段 · ⭐ 完整已保存提示词 · ✨ / 🔬 / 🚀 / 🤬 打开重写预览弹窗。
 
 | 场景 | 操作 | 快捷键 |
@@ -208,7 +204,7 @@ opencode plugin add @ocboom/opencode
 | **菜单** | 选择并插入 / 执行 | <kbd>↑</kbd>/<kbd>↓</kbd>，然后 <kbd>Enter</kbd> |
 | **菜单** | 收藏选中的建议 | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | **菜单** | 关闭建议（暂停 3 秒）/ 手动开关 | <kbd>Esc</kbd> / <kbd>F12</kbd> |
-| **`boom`** | 重写草稿 | 末尾输入 `boom`（或命令面板 → **ocboom**） |
+| **草稿** | 重写草稿 | 末尾输入 `boom`（或命令面板 → **ocboom**） |
 | **预览** | 切换风格 / 重新生成 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>（<kbd>←</kbd>/<kbd>→</kbd>）· <kbd>R</kbd> |
 | **预览** | 替换草稿（失败时重试）/ 放弃 | <kbd>Enter</kbd> / <kbd>Esc</kbd> |
 | **预览** | 弹窗内编辑 / 存库不关窗 | <kbd>Ctrl</kbd>+<kbd>E</kbd>（<kbd>Ctrl</kbd>+<kbd>R</kbd> 替换）· <kbd>Ctrl</kbd>+<kbd>S</kbd> |
@@ -219,7 +215,7 @@ opencode plugin add @ocboom/opencode
 
 ## 兼容性
 
-| | 支持范围 |
+| 环境 | 支持范围 |
 | --- | --- |
 | OpenCode | 2.3.0 及以上（仅 TUI） |
 | OpenTUI | 0.8.4 及以上 |
