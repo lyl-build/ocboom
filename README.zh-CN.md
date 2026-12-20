@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b> &nbsp;|&nbsp;
-  <a href="#末尾一个-boom四种重写风格"><code>boom</code> 风格</a> · <a href="#实录演示">演示</a> · <a href="#功能">功能</a> · <a href="#为什么选-ocboom">为什么选</a> · <a href="#按键">按键</a> · <a href="docs/usage.zh-CN.md">使用细节</a>
+  <a href="#末尾一个-boom四种重写风格"><code>boom</code> 风格</a> · <a href="#实录演示">演示</a> · <a href="#功能">功能</a> · <a href="#按键">按键</a> · <a href="docs/usage.zh-CN.md">使用细节</a>
 </p>
 
 **ocboom** 是 OpenCode 终端界面插件：敲几个字就能把对话里的路径、符号、代码行、表格或常用提示词补进输入框；草稿写得太散，在末尾加个 `boom`，直接用当前模型重写成四种风格。候选默认不选中，重写也必先预览——`Enter` 照常发送，绝不替你乱发消息。
@@ -184,14 +184,6 @@ opencode plugin add @ocboom/opencode
 </p>
 
 ---
-
-## 为什么选 ocboom
-
-- **`Enter` 照常发送。** 按 <kbd>↑</kbd>/<kbd>↓</kbd> 之前不会选中任何建议；`boom` 重写结果也必先进入预览弹窗，绝不自动发送。
-- **贴合真实编码对话。** 行内代码原子、带 `/` `.` `:` 的路径与成员调用（`src/images/st`、`parseMenu.`）、长代码块单行、表格以及无空格中文句中都能精准命中，并自动过滤零变化自补全。
-- **零额外配置，不污染对话。** 重写调用 OpenCode 原生 `session.generate`（首页降级为当前选中模型的文本生成接口），无需额外密钥，不写入对话历史。
-- **保留原生附件与撤销栈。** 替换草稿时完整保留 `@file` 与图片等原生绑定，折叠粘贴块自动展开；插入一步撤销、替换两步撤销。
-- **数据去向清楚。** 已保存的提示词只存在本地 OpenCode 配置中；`boom` 会把草稿和会话上下文发送给当前模型，与发送普通消息一致。
 
 ## 按键
 

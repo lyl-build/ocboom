@@ -15,7 +15,7 @@
 
 <p align="center">
   <b>English</b> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/README.zh-CN.md">简体中文</a> &nbsp;|&nbsp;
-  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#why-ocboom">Why ocboom</a> · <a href="#keys">Keys</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.md">Usage</a>
+  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#keys">Keys</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.md">Usage</a>
 </p>
 
 **ocboom** is an OpenCode TUI plugin for the parts of prompting you'd rather not type twice. Pull inline paths, symbols, code lines, tables, or saved prompts into your draft with a few keystrokes—or append `boom` to turn a rough draft into four distinct prompting styles using your active model. Nothing is auto-selected or auto-sent; `Enter` still sends.
@@ -184,14 +184,6 @@ Keep the instructions you reuse on every build—like a Karpathy-style `autorese
 </p>
 
 ---
-
-## Why ocboom
-
-- **`Enter` still sends.** Suggestions stay unselected until you press <kbd>↑</kbd>/<kbd>↓</kbd>, and every `boom` rewrite opens in a preview dialog—never auto-sent.
-- **Built for real coding transcripts.** Atomic inline code spans, compound paths (`src/images/st`), member calls (`parseMenu.`), long code lines, tables, and mid-sentence Chinese match cleanly without trailing prose or no-op replacements.
-- **Runs on your active OpenCode model.** Calls OpenCode's native `session.generate` (or its selected-model text generation on Home) with zero extra API keys and nothing added to chat history.
-- **Preserves native attachments & undo.** Replacing a draft keeps `@file` and image attachment marks intact, expands collapsed pasted blocks cleanly, and remains reversible with native undo (1 step for insert, 2 for replace).
-- **Clear data boundary.** Saved prompts stay in your local OpenCode configuration. `boom` sends your draft and session context to your active model, just like a regular message.
 
 ## Keys
 
