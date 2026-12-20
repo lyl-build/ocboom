@@ -2,14 +2,15 @@ import { Plugin } from "@opencode/plugin/tui"
 import type { JSX } from "@opentui/solid"
 import { createEffect, createMemo, onCleanup, onMount, untrack } from "solid-js"
 import { bindComposer, savedText, type Snapshot } from "./composer"
-import { createLibrary } from "./library"
-import { prepare } from "./search"
-import { conversationHistory } from "./history"
-import { suggestions } from "./suggestions"
-import { libraryDialog } from "./library-dialog"
-import { optimizeDialog } from "./optimize-dialog"
-import { prepareOptimizeInput, type OptimizeMode } from "./optimize"
 import { copy } from "./copy"
+import { showToast } from "./dialog"
+import { conversationHistory } from "./history"
+import { createLibrary } from "./library"
+import { libraryDialog } from "./library-dialog"
+import { OPTIMIZE_MODES, prepareOptimizeInput, type OptimizeMode } from "./optimize"
+import { optimizeDialog } from "./optimize-dialog"
+import { prepare } from "./search"
+import { suggestions } from "./suggestions"
 
 export default Plugin.define({
   id: "ocboom",
@@ -17,50 +18,45 @@ export default Plugin.define({
     const library = createLibrary(context.storage)
     const lifetime = new AbortController()
     let active: { composer: ReturnType<typeof bindComposer>; menu: ReturnType<typeof suggestions> } | undefined
-    const failure = (result: string) => {
-      if (result !== "applied")
-        context.ui.toast.show({
-          title: copy.brand,
-          message: result === "protected" ? copy.protected : copy.stale,
-          variant: "warning",
-        })
+
+    const reportApplyFailure = (result: string, staleMessage: string) => {
+      if (result !== "applied") showToast(context, result === "protected" ? copy.protected : staleMessage, "warning")
     }
+
     const insert = (target: Snapshot, text: string) => {
-      if (!active) return failure("stale")
-      failure(
+      if (!active) return reportApplyFailure("stale", copy.stale)
+      reportApplyFailure(
         active.composer.apply(target, {
           start: target.selection?.start ?? target.cursor,
           end: target.selection?.end ?? target.cursor,
           text,
         }),
+        copy.stale,
       )
     }
+
     const replace = (target: Snapshot, text: string) => {
       if (!active) return
-      const result = active.composer.applyOptimized(target, text)
-      if (result !== "applied")
-        context.ui.toast.show({
-          title: copy.brand,
-          message: result === "protected" ? copy.protected : copy.optimizeStale,
-          variant: "warning",
-        })
+      reportApplyFailure(active.composer.applyOptimized(target, text), copy.optimizeStale)
     }
+
     const runOptimize = (mode: OptimizeMode, provided?: Snapshot, stripBoom = false) => {
       const target = provided ?? active?.composer.current(true, true)
-      if (!target) return context.ui.toast.show({ title: copy.brand, message: copy.unavailable, variant: "warning" })
-      if (!prepareOptimizeInput(target, stripBoom).draft)
-        return context.ui.toast.show({ title: copy.brand, message: copy.noTextToOptimize, variant: "warning" })
+      if (!target) return showToast(context, copy.unavailable, "warning")
+      if (!prepareOptimizeInput(target, stripBoom).draft) return showToast(context, copy.noTextToOptimize, "warning")
       active?.menu.close(true)
       optimizeDialog(context, library, target, mode, stripBoom, replace, lifetime.signal)
     }
+
     const save = (selection = false) => {
       const target = active?.composer.current(true, true)
-      if (!target) return context.ui.toast.show({ title: copy.brand, message: copy.unavailable, variant: "warning" })
+      if (!target) return showToast(context, copy.unavailable, "warning")
       const text = savedText(target, selection)
-      if (!text.trim()) return context.ui.toast.show({ title: copy.brand, message: copy.noText, variant: "warning" })
+      if (!text.trim()) return showToast(context, copy.noText, "warning")
       active?.menu.close(true)
       libraryDialog(context, library, target, insert, lifetime.signal).save(text)
     }
+
     context.keymap.layer(() => ({
       mode: "global",
       commands: [
@@ -91,47 +87,24 @@ export default Plugin.define({
             void libraryDialog(context, library, target, insert, lifetime.signal).open()
           },
         },
-        {
-          id: "ocboom.optimize",
-          title: copy.optimizeCurrent,
+        ...OPTIMIZE_MODES.map((spec) => ({
+          id: spec.commandId,
+          title: spec.commandTitle,
           group: copy.brand,
-          palette: true,
-          run: () => runOptimize("clarify", undefined, true),
-        },
-        {
-          id: "ocboom.deepen",
-          title: copy.deepenCurrent,
-          group: copy.brand,
-          palette: true,
-          run: () => runOptimize("deeper", undefined, true),
-        },
-        {
-          id: "ocboom.ambitious",
-          title: copy.ambitiousCurrent,
-          group: copy.brand,
-          palette: true,
-          run: () => runOptimize("ambitious", undefined, true),
-        },
-        {
-          id: "ocboom.rage",
-          title: copy.rageCurrent,
-          group: copy.brand,
-          palette: true,
-          run: () => runOptimize("rage", undefined, true),
-        },
+          palette: true as const,
+          run: () => runOptimize(spec.mode, undefined, true),
+        })),
         {
           id: "ocboom.automatic",
           title: library.state.automaticSuggestions ? copy.disable : copy.enable,
           group: copy.brand,
           palette: true,
-          run: () =>
-            library
-              .toggle()
-              .catch(() => context.ui.toast.show({ title: copy.brand, message: copy.settingFailed, variant: "error" })),
+          run: () => library.toggle().catch(() => showToast(context, copy.settingFailed, "error")),
         },
       ],
     }))
     context.keymap.layer(() => ({ commands: [{ bind: "f12", run: () => active?.menu.toggle() }] }))
+
     const unmount = context.ui.slot({
       append: "prompt.footer",
       render(input) {
@@ -165,6 +138,7 @@ export default Plugin.define({
         return composer.marker as unknown as JSX.Element
       },
     })
+
     return () => {
       lifetime.abort()
       unmount()

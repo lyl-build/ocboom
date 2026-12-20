@@ -177,6 +177,19 @@ test("conversation autocomplete prioritizes inline atoms, preserves path/member 
   // Casual 2-char Chinese filler at the end of a long run does not false-trigger mid-sentence suffixes.
   const zhOnly = prepare([entry("可以先检查一下这个问题。")])
   expect(complete(zhOnly, { text: "我想问一下", cursor: 5 })).toEqual([])
+  // Astral CJK Extension B surrogate pairs never split mid-codepoint in Han suffix queries or hit maps.
+  const astralQueries = queries("请检查𠮷支付系统", "请检查𠮷支付系统".length)
+  expect(astralQueries.every((q) => !/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(q.text))).toBe(true)
+  expect(astralQueries.some((q) => q.text === "𠮷支付系统")).toBe(true)
+  const astralHits = complete(
+    prepare([entry("检查𠮷特殊字符在路由路径解析里的边界", "astral")]),
+    { text: "请检查𠮷", cursor: "请检查𠮷".length },
+    false,
+  )
+  expect(astralHits).toHaveLength(1)
+  expect(astralHits[0].edit.text).toBe("检查𠮷特殊字符在路由路径解析里的边界")
+  // Saved prompts containing only Markdown syntax remain searchable by their raw text.
+  expect(rank(prepare([], [{ id: "hr", text: "---", updatedAt: 1 }]), "---", false)).toHaveLength(1)
 })
 
 test("manual empty search returns all entries, saved and newest first", () => {

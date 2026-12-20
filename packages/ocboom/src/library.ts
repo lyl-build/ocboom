@@ -16,8 +16,9 @@ export function createLibrary(storage: Storage) {
       if (!input.text.trim()) return { status: "empty" as const }
       let result: { status: "saved" | "duplicate" | "conflict"; prompt?: SavedPrompt } = { status: "conflict" }
       await update((draft) => {
-        const current = expected && draft.prompts.find((prompt) => prompt.id === expected.id)
-        if (expected && (!current || current.updatedAt !== expected.updatedAt || current.text !== expected.text)) return
+        const existingIndex = expected ? draft.prompts.findIndex((prompt) => prompt.id === expected.id) : -1
+        const current = existingIndex >= 0 ? draft.prompts[existingIndex] : undefined
+        if (expected && (!current || !matchesExpected(current, expected))) return
         const duplicate = draft.prompts.find((prompt) => prompt.text === input.text && prompt.id !== expected?.id)
         if (duplicate) {
           result = { status: "duplicate", prompt: { ...duplicate } }
@@ -28,8 +29,8 @@ export function createLibrary(storage: Storage) {
           text: input.text,
           updatedAt: Math.max(Date.now(), (current?.updatedAt ?? 0) + 1),
         }
-        if (current) draft.prompts[draft.prompts.findIndex((item) => item.id === current.id)] = prompt
-        if (!current) draft.prompts.push(prompt)
+        if (existingIndex >= 0) draft.prompts[existingIndex] = prompt
+        if (existingIndex < 0) draft.prompts.push(prompt)
         result = { status: "saved", prompt }
       })
       return result
@@ -37,10 +38,7 @@ export function createLibrary(storage: Storage) {
     async remove(expected: SavedPrompt) {
       let removed = false
       await update((draft) => {
-        const index = draft.prompts.findIndex(
-          (prompt) =>
-            prompt.id === expected.id && prompt.updatedAt === expected.updatedAt && prompt.text === expected.text,
-        )
+        const index = draft.prompts.findIndex((prompt) => matchesExpected(prompt, expected))
         if (index < 0) return
         draft.prompts.splice(index, 1)
         removed = true
@@ -48,4 +46,8 @@ export function createLibrary(storage: Storage) {
       return removed
     },
   }
+}
+
+function matchesExpected(prompt: SavedPrompt, expected: SavedPrompt) {
+  return prompt.id === expected.id && prompt.updatedAt === expected.updatedAt && prompt.text === expected.text
 }

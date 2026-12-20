@@ -6,8 +6,14 @@ import type { Entry } from "./search"
 type Message = ReturnType<Context["data"]["session"]["message"]["list"]>[number]
 export type HistoryStatus = "loading" | "ready" | "failed"
 
+const HISTORY_PAGE_SIZE = 200
+
 export function conversation(message: Message): Entry[] {
-  return extractConversation(messageText(message)).map((fragment, index) => ({
+  return messageEntries(message, messageText(message))
+}
+
+function messageEntries(message: Message, text: string): Entry[] {
+  return extractConversation(text).map((fragment, index) => ({
     text: fragment.text,
     tier: fragment.tier,
     id: `${message.id}:${index}`,
@@ -64,7 +70,7 @@ export function conversationHistory(context: Context, session: () => string | un
         }
         messages.set(message.id, {
           text,
-          entries: conversation(message),
+          entries: messageEntries(message, text),
           live,
         })
         changed = true
@@ -76,8 +82,10 @@ export function conversationHistory(context: Context, session: () => string | un
         })
     }
     createEffect(() => {
-      const live = context.data.session.message.list(sessionID)
-      if (synced()) untrack(() => merge(live, true))
+      // Read the SolidJS store array and message fields directly so in-place store pushes
+      // and assistant completion transitions (time.completed) re-run this effect live.
+      if (!synced()) return
+      merge(context.data.session.message.list(sessionID), true)
     })
     const load = async () => {
       if (running || controller.signal.aborted) return
@@ -93,7 +101,7 @@ export function conversationHistory(context: Context, session: () => string | un
           const page = await context.client.message.list(
             {
               sessionID,
-              limit: 200,
+              limit: HISTORY_PAGE_SIZE,
               ...(cursor ? { cursor } : { order: "desc" }),
             },
             { signal: controller.signal },

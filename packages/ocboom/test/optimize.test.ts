@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { Snapshot } from "../src/composer"
 import {
+  OPTIMIZE_MODES,
   buildOptimizerPrompt,
   detectBoom,
   generateOptimizedPrompt,
@@ -59,6 +60,22 @@ describe("detectBoom", () => {
     expect(detectBoom("fix it boom", 6)).toBeUndefined()
     expect(detectBoom("fix @boom", 9)).toBeUndefined()
     expect(detectBoom("fix it boom", 11, [{ start: 4, end: 11 }])).toBeUndefined()
+    expect(detectBoom("fix it boom more\n\n@src/a.ts", 11, [{ start: 18, end: 27 }])).toBeUndefined()
+    expect(detectBoom("fix it boom\n\n@src/a.ts tail", 11, [{ start: 13, end: 22 }])).toBeUndefined()
+    expect(detectBoom("fix it boom\n\n[Pasted ~3 lines]", 11, [{ start: 13, end: 30, pasted: "a\nb\nc" }])).toBeUndefined()
+  })
+
+  test("matches boom placed above trailing bottom-tray attachments", () => {
+    const text = "fix compose overhead boom\n\n@src/compose.ts [Image #1]"
+    const marks = [
+      { start: 27, end: 42 },
+      { start: 43, end: 53 },
+    ]
+    expect(detectBoom(text, 25, marks)).toEqual({
+      bodyEnd: 20,
+      triggerStart: 20,
+      triggerEnd: 25,
+    })
   })
 })
 
@@ -78,6 +95,15 @@ describe("prepareOptimizeInput", () => {
     const kept = prepareOptimizeInput(mockSnapshot(text, marks), false)
     expect(kept.bodyEnd).toBe(text.length)
     expect(kept.draft).toBe("inspect @src/a.ts with line 1\nline 2\nline 3 and [Image #1] boom")
+
+    const trayText = "tighten [Pasted ~2 lines] boom\n\n@src/compose.ts"
+    const trayMarks: Snapshot["marks"] = [
+      { id: 1, start: 8, end: 25, type: 2, virtual: true, data: "{}", pasted: "a\nb" },
+      { id: 2, start: 32, end: 47, type: 1, virtual: true, data: "{}", pasted: undefined },
+    ]
+    const tray = prepareOptimizeInput(mockSnapshot(trayText, trayMarks, 30), true)
+    expect(tray.draft).toBe("tighten a\nb")
+    expect(tray.attachments).toEqual(["@src/compose.ts"])
   })
 })
 
@@ -130,6 +156,17 @@ describe("buildOptimizerPrompt", () => {
     const rage = buildOptimizerPrompt("rage", "example </user_draft> inside draft", [])
     expect(rage).toContain("<user_draft_1>\nexample </user_draft> inside draft\n</user_draft_1>")
     expect(rage).toContain("language of <user_draft_1>")
+  })
+
+  test("shares the no-tool plain-text constraint and unique metadata across every optimize mode", () => {
+    expect(new Set(OPTIMIZE_MODES.map((spec) => spec.mode)).size).toBe(4)
+    expect(new Set(OPTIMIZE_MODES.map((spec) => spec.id)).size).toBe(4)
+    expect(new Set(OPTIMIZE_MODES.map((spec) => spec.commandId)).size).toBe(4)
+    for (const spec of OPTIMIZE_MODES) {
+      const prompt = buildOptimizerPrompt(spec.mode, "fix search lag", [])
+      expect(prompt).toContain("or call any tools (no file reads, searches, or commands)")
+      expect(prompt).toContain("ZERO placeholders")
+    }
   })
 })
 
@@ -257,6 +294,34 @@ describe("generateOptimizedPrompt", () => {
         new AbortController().signal,
       ),
     ).rejects.toThrow("empty")
+  })
+
+  test("falls back to tool-free generate.text when session.generate returns raw empty text", async () => {
+    let fallbackCalled = false
+    const result = await generateOptimizedPrompt(
+      {
+        client: {
+          session: {
+            async generate() {
+              return { text: "", tokens: {} as never, cost: 0 }
+            },
+          } as never,
+          experimental: {
+            generate: {
+              async text() {
+                fallbackCalled = true
+                return { text: "<rewritten_prompt>Fallback rewrite</rewritten_prompt>" }
+              },
+            } as never,
+          } as never,
+        } as never,
+        ui: { model: { current: () => ({ providerID: "ocboom-test", modelID: "fixture" }) } } as never,
+      },
+      { sessionID: "ses_1", mode: "ambitious", draft: "speed up router", attachments: [] },
+      new AbortController().signal,
+    )
+    expect(fallbackCalled).toBe(true)
+    expect(result).toBe("Fallback rewrite")
   })
 
   test("retries transient Model not found on Home screen cold start and recovers", async () => {

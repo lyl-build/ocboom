@@ -1,13 +1,30 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import type { TextareaRenderable, ScrollBoxRenderable } from "@opentui/core"
-import { createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createSignal, onCleanup, Show } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
-import { copy } from "./copy"
-import { DialogBody, DialogFooter, DialogHeader, closeOnAbort } from "./dialog"
+import type { Snapshot } from "./composer"
+import { copy, formatTime } from "./copy"
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogScrollText,
+  DialogTextarea,
+  MODAL_PRIORITY,
+  NARROW_DIALOG_WIDTH,
+  closeOnAbort,
+  showToast,
+  textStats,
+  withAbortClose,
+} from "./dialog"
 import type { Library, SavedPrompt } from "./library"
 import { prepare, rank } from "./search"
-import { formatTime } from "./suggestions"
-import type { Snapshot } from "./composer"
+
+const MAX_PREVIEW_LINES = 20
+const MAX_EDITOR_ROWS = 14
+const MIN_EDITOR_ROWS = 3
+const LARGE_DIALOG_MAX_WIDTH = 88
+const DELETE_PREVIEW_MAX_CHARS = 120
 
 export function libraryDialog(
   context: Context,
@@ -17,6 +34,7 @@ export function libraryDialog(
   signal: AbortSignal,
 ) {
   let current: string | undefined
+
   const preview = (prompt: SavedPrompt) => {
     if (signal.aborted) return
     current = prompt.id
@@ -25,12 +43,12 @@ export function libraryDialog(
       onCleanup(closeOnAbort(context, signal))
       const dimensions = useTerminalDimensions()
       const dialog = context.theme.surface("dialog")
-      const narrow = () => dimensions().width < 60
+      const narrow = () => dimensions().width < NARROW_DIALOG_WIDTH
       const [lines, setLines] = createSignal(prompt.text.split("\n").length)
       let scroll: ScrollBoxRenderable
       context.keymap.layer(() => ({
         mode: "modal",
-        priority: 1000,
+        priority: MODAL_PRIORITY,
         commands: [
           { bind: "up", run: () => scroll.scrollBy(-1) },
           { bind: "down", run: () => scroll.scrollBy(1) },
@@ -38,46 +56,21 @@ export function libraryDialog(
           { bind: "pagedown", run: () => scroll.scrollBy(scroll.height) },
           { bind: "ctrl+r", enabled: Boolean(target), run: () => apply(prompt) },
           { bind: "ctrl+e", run: () => edit(prompt.text, prompt, true) },
-          {
-            bind: "escape",
-            run: () => {
-              void browse()
-            },
-          },
+          { bind: "escape", run: () => void browse() },
         ],
       }))
       return (
         <DialogBody context={context} narrow={narrow()}>
           <DialogHeader context={context} title={copy.preview} close={() => void browse()} />
-          <box
-            border={["left"]}
-            borderStyle="heavy"
-            borderColor={dialog.text.formfield.focused}
-            paddingLeft={1}
-            flexShrink={0}
-          >
-            <scrollbox
-              ref={(node) => (scroll = node)}
-              height={Math.max(1, Math.min(20, dimensions().height - (narrow() ? 18 : 13), lines()))}
-            >
-              <text
-                ref={(node) => {
-                  const sync = () => setLines(node.virtualLineCount)
-                  node.on("line-info-change", sync)
-                  onCleanup(() => node.off("line-info-change", sync))
-                }}
-                fg={dialog.text.base}
-              >
-                {prompt.text}
-              </text>
-            </scrollbox>
-          </box>
+          <DialogScrollText
+            context={context}
+            text={prompt.text}
+            height={Math.max(1, Math.min(MAX_PREVIEW_LINES, dimensions().height - (narrow() ? 18 : 13), lines()))}
+            onRef={(node) => (scroll = node)}
+            onLines={setLines}
+          />
           <text fg={dialog.text.muted} wrapMode="none" truncate>
-            {[
-              copy.lines(prompt.text.split("\n").length),
-              copy.chars(Array.from(prompt.text).length),
-              copy.savedAt(formatTime(prompt.updatedAt, new Date())),
-            ].join(" · ")}
+            {[...textStats(prompt.text), copy.savedAt(formatTime(prompt.updatedAt, new Date()))].join(" · ")}
           </text>
           <DialogFooter
             context={context}
@@ -102,11 +95,13 @@ export function libraryDialog(
       )
     })
   }
+
   const apply = (prompt: SavedPrompt) => {
-    if (!target) return context.ui.toast.show({ title: copy.brand, message: copy.unavailable, variant: "warning" })
+    if (!target) return showToast(context, copy.unavailable, "warning")
     context.ui.dialog.clear()
     queueMicrotask(() => insert(target, prompt.text))
   }
+
   const edit = (text = "", expected?: SavedPrompt, fromPreview = false) => {
     if (expected) current = expected.id
     return promptForm(
@@ -123,20 +118,43 @@ export function libraryDialog(
       !expected ? copy.newPrompt : undefined,
     )
   }
+
+  const confirmDelete = (prompt: SavedPrompt, prompts: readonly SavedPrompt[]) => {
+    current = prompt.id
+    const pending = context.ui.dialog.confirm({
+      title: copy.deletePrompt,
+      message: Array.from(prompt.text.replace(/\s+/g, " ").trim()).slice(0, DELETE_PREVIEW_MAX_CHARS).join(""),
+      label: { confirm: copy.delete, cancel: copy.cancel },
+    })
+    void withAbortClose(context, signal, pending).then(async (confirmed) => {
+      if (signal.aborted) return
+      if (confirmed)
+        await library.remove(prompt).then(
+          (removed) => {
+            if (!removed) return showToast(context, copy.conflict, "warning")
+            const index = prompts.indexOf(prompt)
+            current = prompts[index + 1]?.id ?? prompts[index - 1]?.id
+          },
+          () => showToast(context, copy.deleteFailed, "error"),
+        )
+      void browse()
+    })
+  }
+
   const browse = async () => {
     if (signal.aborted) return
     const prompts = library.state.prompts.map((prompt) => ({ ...prompt })).toSorted((a, b) => b.updatedAt - a.updatedAt)
     const prepared = prepare([], prompts)
     const now = new Date()
-    const options = prompts.map((prompt, index) => ({
-      title: (prepared[index].readable || prompt.text).replace(/\s+/g, " ").trim(),
-      // The host right-aligns the footer and drops it when the row is too narrow.
-      footer: [
-        ...(prompt.text.split("\n").length > 1 ? [copy.lines(prompt.text.split("\n").length)] : []),
-        formatTime(prompt.updatedAt, now),
-      ].join(" · "),
-      value: prompt,
-    }))
+    const options = prompts.map((prompt, index) => {
+      const lineCount = prompt.text.split("\n").length
+      return {
+        title: (prepared[index].readable || prompt.text).replace(/\s+/g, " ").trim(),
+        // The host right-aligns the footer and drops it when the row is too narrow.
+        footer: [...(lineCount > 1 ? [copy.lines(lineCount)] : []), formatTime(prompt.updatedAt, now)].join(" · "),
+        value: prompt,
+      }
+    })
     const byID = new Map(options.map((option) => [`saved:${option.value.id}`, option]))
     const pending = context.ui.dialog.select({
       title: copy.library,
@@ -147,34 +165,7 @@ export function libraryDialog(
       actions: [
         { bind: "ctrl+a", title: copy.newAction, selection: "none", onTrigger: () => edit() },
         { bind: "ctrl+e", title: copy.edit, onTrigger: (prompt) => edit(prompt.text, prompt) },
-        {
-          bind: "ctrl+d",
-          title: copy.delete,
-          onTrigger: (prompt) => {
-            current = prompt.id
-            const pending = context.ui.dialog.confirm({
-              title: copy.deletePrompt,
-              message: Array.from(prompt.text.replace(/\s+/g, " ").trim()).slice(0, 120).join(""),
-              label: { confirm: copy.delete, cancel: copy.cancel },
-            })
-            const stop = closeOnAbort(context, signal)
-            void pending.then(async (confirmed) => {
-              stop()
-              if (signal.aborted) return
-              if (confirmed)
-                await library.remove(prompt).then(
-                  (removed) => {
-                    if (!removed)
-                      context.ui.toast.show({ title: copy.brand, message: copy.conflict, variant: "warning" })
-                    if (removed)
-                      current = prompts[prompts.indexOf(prompt) + 1]?.id ?? prompts[prompts.indexOf(prompt) - 1]?.id
-                  },
-                  () => context.ui.toast.show({ title: copy.brand, message: copy.deleteFailed, variant: "error" }),
-                )
-              void browse()
-            })
-          },
-        },
+        { bind: "ctrl+d", title: copy.delete, onTrigger: (prompt) => confirmDelete(prompt, prompts) },
         ...(target
           ? [
               {
@@ -188,12 +179,11 @@ export function libraryDialog(
     })
     // The host groups selection actions on the right; a large dialog keeps the whole footer on one row.
     context.ui.dialog.set({ size: "large" })
-    const stop = closeOnAbort(context, signal)
-    const selected = await pending
-    stop()
+    const selected = await withAbortClose(context, signal, pending)
     if (signal.aborted) return
     if (selected) preview(selected)
   }
+
   return {
     open: browse,
     save: (text: string) => promptForm(context, library, text, undefined, () => {}, signal, copy.saveToLibrary, true),
@@ -210,9 +200,27 @@ export function promptForm(
   title: string = expected ? copy.editPrompt : copy.saveToLibrary,
   notify = false,
 ) {
+  // Retained across re-mounts when the user cancels the discard-changes confirmation.
   let text = initial
   let finishing = false
   let busy = false
+
+  const confirmDiscard = () => {
+    if (finishing || signal.aborted) return
+    if (busy) return show()
+    if (text === initial) return done()
+    const pending = context.ui.dialog.confirm({
+      title: copy.discard,
+      message: copy.discardMessage,
+      label: { confirm: copy.discardAction, cancel: copy.keepEditing },
+    })
+    void withAbortClose(context, signal, pending).then((discard) => {
+      if (signal.aborted) return
+      if (discard) return done()
+      show()
+    })
+  }
+
   const show = () => {
     if (signal.aborted) return
     context.ui.dialog.show(
@@ -221,12 +229,13 @@ export function promptForm(
         onCleanup(closeOnAbort(context, signal))
         const dimensions = useTerminalDimensions()
         const dialog = context.theme.surface("dialog")
-        const narrow = () => dimensions().width < 60
+        const narrow = () => dimensions().width < NARROW_DIALOG_WIDTH
         const [error, setError] = createSignal("")
         const [pending, setPending] = createSignal(false)
         const [draft, setDraft] = createSignal(text)
         const [rows, setRows] = createSignal(text.split("\n").length)
         let body: TextareaRenderable
+
         const save = (asNew = false) => {
           if (busy) return
           text = body.plainText
@@ -241,9 +250,8 @@ export function promptForm(
                 if (result.status === "conflict") return setError(copy.conflict)
                 finishing = true
                 context.ui.dialog.clear()
-                if (result.status === "duplicate") context.ui.toast.show({ title: copy.brand, message: copy.duplicate })
-                if (notify && result.status !== "duplicate")
-                  context.ui.toast.show({ title: copy.brand, message: copy.saved })
+                if (result.status === "duplicate") showToast(context, copy.duplicate)
+                if (notify && result.status !== "duplicate") showToast(context, copy.saved)
                 done(result.prompt)
               },
               () => setError(copy.failed),
@@ -253,74 +261,46 @@ export function promptForm(
               setPending(false)
             })
         }
+
         const cancel = () => {
           text = body.plainText
           if (!busy) context.ui.dialog.clear()
         }
-        const changed = () => {
-          text = body.plainText
+
+        const changed = (node: TextareaRenderable) => {
+          text = node.plainText
           setDraft(text)
-          setRows(body.virtualLineCount)
+          setRows(node.virtualLineCount)
         }
+
         context.keymap.layer(() => ({
           mode: "modal",
-          priority: 1000,
+          priority: MODAL_PRIORITY,
           commands: [
             { bind: "ctrl+s", run: () => save() },
             { bind: "ctrl+o", enabled: error() === copy.conflict, run: () => save(true) },
             { bind: "escape", run: cancel },
           ],
         }))
-        onMount(() => {
-          body.focus()
-          setRows(body.virtualLineCount)
-        })
+
         return (
           <DialogBody context={context} narrow={narrow()}>
             <DialogHeader context={context} title={title} close={cancel} />
-            <box
-              border={["left"]}
-              borderStyle="heavy"
-              borderColor={dialog.text.formfield.focused}
-              paddingLeft={1}
-              flexShrink={0}
-            >
-              <textarea
-                ref={(node) => (body = node)}
-                initialValue={text}
-                placeholder={copy.placeholder}
-                placeholderColor={dialog.text.muted}
-                // Grow with the draft (plus a spare row for the cursor) instead of opening a mostly empty box.
-                height={Math.max(
-                  3,
-                  Math.min(
-                    rows() + 1,
-                    14,
-                    dimensions().height -
-                      (narrow() ? 18 : 13) -
-                      (error()
-                        ? Math.ceil(
-                            Bun.stringWidth(error()) /
-                              Math.max(1, Math.min(88, dimensions().width - 4) - (narrow() ? 4 : 8)),
-                          ) - 1
-                        : 0),
-                  ),
-                )}
-                onContentChange={changed}
-                onSizeChange={() => setRows(body.virtualLineCount)}
-                textColor={dialog.text.base}
-                focusedTextColor={dialog.text.base}
-                backgroundColor={dialog.background.base}
-                focusedBackgroundColor={dialog.background.base}
-              />
-            </box>
+            <DialogTextarea
+              context={context}
+              initialValue={text}
+              // Grow with the draft (plus a spare row for the cursor) instead of opening a mostly empty box.
+              height={editorHeight(rows(), dimensions(), narrow(), error())}
+              onRef={(node) => (body = node)}
+              onReady={(node) => setRows(node.virtualLineCount)}
+              onContentChange={changed}
+              onSizeChange={(node) => setRows(node.virtualLineCount)}
+            />
             <Show
               when={error()}
               fallback={
                 <text fg={dialog.text.muted} wrapMode="none" truncate>
-                  {draft().trim()
-                    ? `${copy.lines(draft().split("\n").length)} · ${copy.chars(Array.from(draft()).length)}`
-                    : copy.local}
+                  {draft().trim() ? textStats(draft()).join(" · ") : copy.local}
                 </text>
               }
             >
@@ -342,25 +322,15 @@ export function promptForm(
           </DialogBody>
         )
       },
-      () =>
-        queueMicrotask(() => {
-          if (finishing || signal.aborted) return
-          if (busy) return show()
-          if (text === initial) return done()
-          const pending = context.ui.dialog.confirm({
-            title: copy.discard,
-            message: copy.discardMessage,
-            label: { confirm: copy.discardAction, cancel: copy.keepEditing },
-          })
-          const stop = closeOnAbort(context, signal)
-          void pending.then((discard) => {
-            stop()
-            if (signal.aborted) return
-            if (discard) return done()
-            show()
-          })
-        }),
+      () => queueMicrotask(confirmDiscard),
     )
   }
+
   show()
+}
+
+function editorHeight(rows: number, dimensions: { width: number; height: number }, narrow: boolean, error: string) {
+  const innerWidth = Math.max(1, Math.min(LARGE_DIALOG_MAX_WIDTH, dimensions.width - 4) - (narrow ? 4 : 8))
+  const extraErrorLines = error ? Math.ceil(Bun.stringWidth(error) / innerWidth) - 1 : 0
+  return Math.max(MIN_EDITOR_ROWS, Math.min(rows + 1, MAX_EDITOR_ROWS, dimensions.height - (narrow ? 18 : 13) - extraErrorLines))
 }

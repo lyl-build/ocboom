@@ -5,66 +5,43 @@ import {
   StyledText,
   TextAttributes,
   RGBA,
+  type Renderable,
   type TextChunk,
 } from "@opentui/core"
 import type { Context } from "@opencode/plugin/tui/context"
 import { createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js"
 import { avatarImage, supportsGraphics } from "./avatar"
 import { type bindComposer, type Snapshot } from "./composer"
-import { automatic, queries, complete, displayHits, type Completion, type prepare } from "./search"
+import { copy, formatTime } from "./copy"
+import { MODAL_PRIORITY, showToast } from "./dialog"
 import type { conversationHistory } from "./history"
-import { copy } from "./copy"
-import { detectBoom, type OptimizeMode } from "./optimize"
+import { OPTIMIZE_MODES, detectBoom, type OptimizeMode, type OptimizeModeSpec } from "./optimize"
+import { automatic, queries, complete, displayHits, type Completion, type prepare } from "./search"
 
-type OptimizeRow = {
-  kind: "optimize"
-  id: string
-  mode: OptimizeMode
-  icon: string
-  title: string
-  detail: string
-  source: string
-}
+export { formatTime }
+
+type OptimizeRow = { kind: "optimize" } & Pick<OptimizeModeSpec, "id" | "mode" | "icon" | "title" | "detail" | "source">
 type MenuRow = OptimizeRow | { kind: "completion"; id: string; item: Completion }
+type MenuLayout = {
+  width: number
+  budget: number
+  showAvatar: boolean
+  listWidth: number
+  clockWidth: number
+  bodyWidth: number
+  sourceWidth: number
+  optimizeBodyWidth: number
+}
 
-const OPTIMIZE_ROWS: readonly OptimizeRow[] = [
-  {
-    kind: "optimize",
-    id: "optimize:clarify",
-    mode: "clarify",
-    icon: "✨",
-    title: copy.optimizeTitle,
-    detail: copy.optimizeDetail,
-    source: "",
-  },
-  {
-    kind: "optimize",
-    id: "optimize:deeper",
-    mode: "deeper",
-    icon: "🔬",
-    title: copy.deepenTitle,
-    detail: copy.deepenDetail,
-    source: copy.deepenSource,
-  },
-  {
-    kind: "optimize",
-    id: "optimize:ambitious",
-    mode: "ambitious",
-    icon: "🚀",
-    title: copy.ambitiousTitle,
-    detail: copy.ambitiousDetail,
-    source: copy.ambitiousSource,
-  },
-  {
-    kind: "optimize",
-    id: "optimize:rage",
-    mode: "rage",
-    icon: "🤬",
-    title: copy.rageTitle,
-    detail: copy.rageDetail,
-    source: copy.rageSource,
-  },
-]
+const OPTIMIZE_ROWS: readonly OptimizeRow[] = OPTIMIZE_MODES.map((spec) => ({
+  kind: "optimize",
+  id: spec.id,
+  mode: spec.mode,
+  icon: spec.icon,
+  title: spec.title,
+  detail: spec.detail,
+  source: spec.source,
+}))
 const OPTIMIZE_TITLE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.title)))
 const OPTIMIZE_SOURCE_WIDTH = Math.max(...OPTIMIZE_ROWS.map((row) => Bun.stringWidth(row.source)))
 const AVATAR_WIDTH = 10
@@ -72,6 +49,15 @@ const AVATAR_HEIGHT = 4
 // Symmetric 1-column horizontal padding around the 10x4 portrait slot.
 const AVATAR_PANEL_WIDTH = AVATAR_WIDTH + 2
 const AVATAR_MIN_MENU_WIDTH = 90
+const MAX_VISIBLE_ROWS = 8
+const MAX_PREVIEW_LINES = 3
+const AUTO_OPEN_DEBOUNCE_MS = 300
+const DISMISS_COOLDOWN_MS = 3000
+const POPUP_Z_INDEX = 101
+// Reserve the rail, its gap, two emoji columns, one separating space and the right padding.
+const ROW_CHROME_WIDTH = 2 + 3 + 2
+const MIN_COMPLETION_BODY_WIDTH = 12
+const MIN_OPTIMIZE_DETAIL_WIDTH = 32
 
 export function suggestions(
   context: Context,
@@ -101,7 +87,7 @@ export function suggestions(
   const popup = new BoxRenderable(context.renderer, {
     id: `ocboom.suggestions.${composer.marker.num}`,
     position: "absolute",
-    zIndex: 101,
+    zIndex: POPUP_Z_INDEX,
     visible: false,
     flexDirection: "column",
   })
@@ -122,9 +108,16 @@ export function suggestions(
   let railID = 0
   const layouts = new Map<number, StyledText[]>()
 
+  function anchorBounds(anchor: Renderable) {
+    return `${anchor.x}:${anchor.y}:${anchor.width}:${context.renderer.width}:${context.renderer.height}`
+  }
+
   function close(dismissed = false) {
     clearTimeout(timer)
-    if (dismissed) cooldown = Date.now() + 3000
+    // Only arm the 3s dismissal cooldown when closing a visible popup; closing an already-closed
+    // menu before opening a dialog (e.g. Prompt library) should only suppress the unchanged draft.
+    if (dismissed && open()) cooldown = Date.now() + DISMISS_COOLDOWN_MS
+    if (dismissed && !open()) suppressedText = composer.current(true, true)?.text
     selected = -1
     setOpen(false)
     popup.visible = false
@@ -138,203 +131,224 @@ export function suggestions(
     if (!anchor || anchor.y < 2) return close()
     popup.getChildren().forEach((child) => child.destroyRecursively())
     popup.backgroundColor = colors().surface
-    const width = Math.max(1, Math.min(anchor.width, context.renderer.width - anchor.x))
-    popup.width = width
+    const layout = measureLayout(anchor)
+    popup.width = layout.width
     popup.left = Math.max(0, anchor.x)
-    const budget = Math.min(8, anchor.y - 1)
+    const key = `${layout.bodyWidth}:${layout.optimizeBodyWidth}:${layout.budget}`
+    if (key !== layoutKey) layouts.clear()
+    layoutKey = key
+    const view = suggestionWindow(results.length, selected, first, layout.budget, (index) => cachedLines(index, layout).length)
+    first = view.start
+    if (!results.length) popup.add(renderEmptyRow())
+    results.slice(view.start, view.end).forEach((entry, index) => {
+      popup.add(renderCandidateRow(entry, view.start + index, layout))
+    })
+    const used = results
+      .slice(view.start, view.end)
+      .reduce((height, _, index) => height + cachedLines(view.start + index, layout).length, 0)
+    if (results.length && used < view.height) popup.add(renderFillerRow(layout.listWidth, view.height - used))
+    const previewRow = results[selected >= 0 ? selected : 0]
+    if (layout.showAvatar && used >= AVATAR_HEIGHT && previewRow?.kind === "optimize")
+      popup.add(renderAvatarPanel(previewRow.mode, layout.listWidth, used))
+    popup.add(renderFooterBar(layout.width))
+    const height = view.height + 1
+    popup.height = height
+    // Renderable.height is measured on the next layout pass, not by its setter.
+    popup.top = anchor.y - height
+    popup.visible = true
+    bounds = anchorBounds(anchor)
+  }
+
+  function measureLayout(anchor: Renderable): MenuLayout {
+    const width = Math.max(1, Math.min(anchor.width, context.renderer.width - anchor.x))
+    const budget = Math.min(MAX_VISIBLE_ROWS, anchor.y - 1)
+    const previewRow = results[selected >= 0 ? selected : 0]
     const showAvatar =
       hasBoom &&
       budget >= AVATAR_HEIGHT &&
       width >= AVATAR_MIN_MENU_WIDTH &&
       supportsGraphics(context.renderer) &&
       results.length >= AVATAR_HEIGHT &&
-      results[0]?.kind === "optimize"
+      previewRow?.kind === "optimize"
     const listWidth = showAvatar ? width - AVATAR_PANEL_WIDTH : width
-    // Reserve the rail, its gap, two emoji columns, one separating space and the right padding.
-    const contentWidth = listWidth - 2 - 3 - 2
-    const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - 12))
+    const contentWidth = listWidth - ROW_CHROME_WIDTH
+    const clockWidth = Math.max(0, Math.min(timeColumns, contentWidth - 1 - MIN_COMPLETION_BODY_WIDTH))
     const bodyWidth = Math.max(1, contentWidth - (clockWidth ? clockWidth + 1 : 0))
-    // Keep at least 32 description columns before showing the right-hand attribution column.
+    // Keep enough description columns before showing the right-hand attribution column.
     const sourceWidth =
-      contentWidth >= OPTIMIZE_TITLE_WIDTH + 2 + 32 + 1 + OPTIMIZE_SOURCE_WIDTH ? OPTIMIZE_SOURCE_WIDTH : 0
+      contentWidth >= OPTIMIZE_TITLE_WIDTH + 2 + MIN_OPTIMIZE_DETAIL_WIDTH + 1 + OPTIMIZE_SOURCE_WIDTH
+        ? OPTIMIZE_SOURCE_WIDTH
+        : 0
     const optimizeBodyWidth = Math.max(1, contentWidth - (sourceWidth ? sourceWidth + 1 : 0))
-    const key = `${bodyWidth}:${optimizeBodyWidth}:${budget}`
-    if (key !== layoutKey) layouts.clear()
-    layoutKey = key
-    const lines = (index: number) => {
-      const cached = layouts.get(index)
-      if (cached) return cached
-      const row = results[index]
-      const value =
-        row.kind === "optimize"
-          ? optimizePreview(row, optimizeBodyWidth, { muted: colors().muted })
-          : preview(row.item, bodyWidth, Math.min(3, budget), {
-              muted: colors().muted,
-              highlight: colors().highlight,
-            })
-      layouts.set(index, value)
-      return value
-    }
-    const view = suggestionWindow(results.length, selected, first, budget, (index) => lines(index).length)
-    first = view.start
-    const background = (position: number) =>
-      selected === position ? colors().selected : position % 2 ? colors().stripe : colors().surface
-    if (!results.length) {
-      const empty = new BoxRenderable(context.renderer, {
+    return { width, budget, showAvatar, listWidth, clockWidth, bodyWidth, sourceWidth, optimizeBodyWidth }
+  }
+
+  function formatRowPreview(row: MenuRow, layout: MenuLayout, muted: RGBA) {
+    if (row.kind === "optimize") return optimizePreview(row, layout.optimizeBodyWidth, { muted })
+    return preview(row.item, layout.bodyWidth, Math.min(MAX_PREVIEW_LINES, layout.budget), {
+      muted,
+      highlight: colors().highlight,
+    })
+  }
+
+  function cachedLines(index: number, layout: MenuLayout) {
+    const cached = layouts.get(index)
+    if (cached) return cached
+    const value = formatRowPreview(results[index], layout, colors().muted)
+    layouts.set(index, value)
+    return value
+  }
+
+  function renderEmptyRow() {
+    const empty = new BoxRenderable(context.renderer, {
+      height: 1,
+      flexShrink: 0,
+      paddingLeft: 2,
+      paddingRight: 1,
+      backgroundColor: colors().surface,
+    })
+    empty.add(rail(1, colors().rail))
+    empty.add(
+      new TextRenderable(context.renderer, {
+        content: history.status() === "ready" ? copy.empty : copy.noSuggestions,
+        height: 1,
+        fg: colors().muted,
+        truncate: true,
+      }),
+    )
+    return empty
+  }
+
+  function renderCandidateRow(entry: MenuRow, position: number, layout: MenuLayout) {
+    const highlighted = selected === position
+    const content = highlighted
+      ? formatRowPreview(entry, layout, colors().selectedMuted)
+      : cachedLines(position, layout)
+    const background = highlighted ? colors().selected : position % 2 ? colors().stripe : colors().surface
+    const row = new BoxRenderable(context.renderer, {
+      id: `ocboom.candidate.${position}`,
+      width: layout.listWidth,
+      height: content.length,
+      flexDirection: "row",
+      flexShrink: 0,
+      paddingLeft: 2,
+      paddingRight: 2,
+      backgroundColor: background,
+      onMouseDown(event) {
+        event.preventDefault()
+        event.stopPropagation()
+      },
+      onMouseUp(event) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (event.button !== 0) return
+        selected = position
+        paint()
+      },
+    })
+    row.add(
+      new TextRenderable(context.renderer, {
+        content: entry.kind === "optimize" ? entry.icon : entry.item.entry.saved ? "⭐" : "💬",
+        width: 2,
         height: 1,
         flexShrink: 0,
-        paddingLeft: 2,
-        paddingRight: 1,
-        backgroundColor: colors().surface,
-      })
-      empty.add(rail(1, colors().rail))
-      empty.add(
-        new TextRenderable(context.renderer, {
-          content: history.status() === "ready" ? copy.empty : copy.noSuggestions,
-          height: 1,
-          fg: colors().muted,
-          truncate: true,
-        }),
-      )
-      popup.add(empty)
-    }
-    results.slice(view.start, view.end).forEach((entry, index) => {
-      const position = view.start + index
-      const highlighted = selected === position
-      const content = highlighted
-        ? entry.kind === "optimize"
-          ? optimizePreview(entry, optimizeBodyWidth, { muted: colors().selectedMuted })
-          : preview(entry.item, bodyWidth, Math.min(3, budget), {
-              muted: colors().selectedMuted,
-              highlight: colors().highlight,
-            })
-        : lines(position)
-      const row = new BoxRenderable(context.renderer, {
-        id: `ocboom.candidate.${position}`,
-        width: listWidth,
+        selectable: false,
+        fg: colors().text,
+      }),
+    )
+    row.add(
+      new TextRenderable(context.renderer, {
+        content: new StyledText(
+          content.flatMap((line, index) => [
+            ...(index ? [{ text: "\n", __isChunk: true as const }] : []),
+            ...line.chunks,
+          ]),
+        ),
         height: content.length,
-        flexDirection: "row",
+        width: entry.kind === "optimize" ? layout.optimizeBodyWidth : layout.bodyWidth,
+        marginLeft: 1,
         flexShrink: 0,
-        paddingLeft: 2,
-        paddingRight: 2,
-        backgroundColor: background(position),
-        onMouseDown(event) {
-          event.preventDefault()
-          event.stopPropagation()
-        },
-        onMouseUp(event) {
-          event.preventDefault()
-          event.stopPropagation()
-          if (event.button !== 0) return
-          selected = position
-          paint()
-        },
-      })
+        wrapMode: "none",
+        truncate: true,
+        selectable: false,
+        fg: colors().text,
+      }),
+    )
+    if (entry.kind === "optimize" && layout.sourceWidth && entry.source)
       row.add(
         new TextRenderable(context.renderer, {
-          content: entry.kind === "optimize" ? entry.icon : entry.item.entry.saved ? "⭐" : "💬",
-          width: 2,
-          height: 1,
-          flexShrink: 0,
-          selectable: false,
-          fg: colors().text,
-        }),
-      )
-      row.add(
-        new TextRenderable(context.renderer, {
-          content: new StyledText(
-            content.flatMap((line, index) => [
-              ...(index ? [{ text: "\n", __isChunk: true as const }] : []),
-              ...line.chunks,
-            ]),
-          ),
-          height: content.length,
-          width: entry.kind === "optimize" ? optimizeBodyWidth : bodyWidth,
+          content: entry.source,
+          width: layout.sourceWidth,
           marginLeft: 1,
+          height: 1,
           flexShrink: 0,
           wrapMode: "none",
           truncate: true,
           selectable: false,
-          fg: colors().text,
+          textAlign: "left",
+          fg: highlighted ? colors().selectedMuted : colors().muted,
         }),
       )
-      if (entry.kind === "optimize" && sourceWidth && entry.source)
-        row.add(
-          new TextRenderable(context.renderer, {
-            content: entry.source,
-            width: sourceWidth,
-            marginLeft: 1,
-            height: 1,
-            flexShrink: 0,
-            wrapMode: "none",
-            truncate: true,
-            selectable: false,
-            textAlign: "left",
-            fg: highlighted ? colors().selectedMuted : colors().muted,
-          }),
-        )
-      if (entry.kind === "completion" && clockWidth)
-        row.add(
-          new TextRenderable(context.renderer, {
-            content: fitChunks([{ text: formatTime(entry.item.entry.time, now), __isChunk: true }], clockWidth)
-              .map((chunk) => chunk.text)
-              .join(""),
-            width: clockWidth,
-            marginLeft: 1,
-            height: 1,
-            flexShrink: 0,
-            wrapMode: "none",
-            truncate: true,
-            selectable: false,
-            textAlign: "right",
-            fg: highlighted ? colors().text : colors().muted,
-          }),
-        )
-      row.add(rail(content.length, highlighted ? colors().accent : colors().rail, `ocboom.bar.${position}`))
-      popup.add(row)
+    if (entry.kind === "completion" && layout.clockWidth)
+      row.add(
+        new TextRenderable(context.renderer, {
+          content: fitChunks([{ text: formatTime(entry.item.entry.time, now), __isChunk: true }], layout.clockWidth)
+            .map((chunk) => chunk.text)
+            .join(""),
+          width: layout.clockWidth,
+          marginLeft: 1,
+          height: 1,
+          flexShrink: 0,
+          wrapMode: "none",
+          truncate: true,
+          selectable: false,
+          textAlign: "right",
+          fg: highlighted ? colors().text : colors().muted,
+        }),
+      )
+    row.add(rail(content.length, highlighted ? colors().accent : colors().rail, `ocboom.bar.${position}`))
+    return row
+  }
+
+  function renderFillerRow(width: number, height: number) {
+    const filler = new BoxRenderable(context.renderer, {
+      width,
+      height,
+      flexShrink: 0,
+      backgroundColor: colors().surface,
     })
-    const used = results
-      .slice(view.start, view.end)
-      .reduce((height, _, index) => height + lines(view.start + index).length, 0)
-    if (results.length && used < view.height) {
-      const filler = new BoxRenderable(context.renderer, {
-        width: listWidth,
-        height: view.height - used,
+    filler.add(rail(height, colors().rail))
+    return filler
+  }
+
+  function renderAvatarPanel(mode: OptimizeMode, left: number, height: number) {
+    const panel = new BoxRenderable(context.renderer, {
+      id: "ocboom.avatar",
+      position: "absolute",
+      left,
+      top: 0,
+      width: AVATAR_PANEL_WIDTH,
+      height,
+      paddingLeft: 1,
+      paddingRight: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors().surface,
+    })
+    panel.add(
+      new ImageRenderable(context.renderer, {
+        id: "ocboom.avatar.image",
+        source: avatarImage(context.renderer, mode, colors().surface),
+        width: AVATAR_WIDTH,
+        height: AVATAR_HEIGHT,
+        fit: "fit",
         flexShrink: 0,
-        backgroundColor: colors().surface,
-      })
-      filler.add(rail(view.height - used, colors().rail))
-      popup.add(filler)
-    }
-    if (showAvatar && used >= AVATAR_HEIGHT) {
-      const previewRow = results[selected >= 0 ? selected : 0]
-      if (previewRow?.kind === "optimize") {
-        const panel = new BoxRenderable(context.renderer, {
-          id: "ocboom.avatar",
-          position: "absolute",
-          left: listWidth,
-          top: 0,
-          width: AVATAR_PANEL_WIDTH,
-          height: used,
-          paddingLeft: 1,
-          paddingRight: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: colors().surface,
-        })
-        panel.add(
-          new ImageRenderable(context.renderer, {
-            id: "ocboom.avatar.image",
-            source: avatarImage(context.renderer, previewRow.mode, colors().surface),
-            width: AVATAR_WIDTH,
-            height: AVATAR_HEIGHT,
-            fit: "fit",
-            flexShrink: 0,
-          }),
-        )
-        popup.add(panel)
-      }
-    }
+      }),
+    )
+    return panel
+  }
+
+  function renderFooterBar(width: number) {
     const controls = new BoxRenderable(context.renderer, {
       id: "ocboom.footer",
       flexDirection: "row",
@@ -354,11 +368,7 @@ export function suggestions(
           id: `ocboom.footer.${action.action}`,
           content: new StyledText([
             { text: action.key, fg: colors().footerText, __isChunk: true },
-            {
-              text: action.label ? ` ${action.label}` : "",
-              fg: colors().footerMuted,
-              __isChunk: true,
-            },
+            { text: action.label ? ` ${action.label}` : "", fg: colors().footerMuted, __isChunk: true },
           ]),
           selectable: false,
           height: 1,
@@ -398,13 +408,7 @@ export function suggestions(
           selectable: false,
         }),
       )
-    popup.add(controls)
-    const height = view.height + 1
-    popup.height = height
-    // Renderable.height is measured on the next layout pass, not by its setter.
-    popup.top = anchor.y - height
-    popup.visible = true
-    bounds = `${anchor.x}:${anchor.y}:${anchor.width}:${context.renderer.width}:${context.renderer.height}`
+    return controls
   }
 
   // The rail runs down the menu's left edge into the prompt's own bar; it lives in row padding so clicks reach the row.
@@ -444,15 +448,10 @@ export function suggestions(
     results = [...(boom ? OPTIMIZE_ROWS : []), ...completions]
     layouts.clear()
     now = new Date()
-    timeColumns = results.reduce((width, row) => {
-      if (row.kind !== "completion") return width
-      const date = new Date(row.item.entry.time)
-      if (!Number.isFinite(date.getTime())) return width
-      return Math.max(
-        width,
-        date.getFullYear() !== now.getFullYear() ? 16 : date.toDateString() !== now.toDateString() ? 11 : 5,
-      )
-    }, 0)
+    timeColumns = results.reduce(
+      (width, row) => (row.kind === "completion" ? Math.max(width, formatTime(row.item.entry.time, now).length) : width),
+      0,
+    )
     const retained = previous ? results.findIndex((item) => item.id === previous) : -1
     selected = changed ? -1 : retained
     if (changed) first = 0
@@ -476,7 +475,7 @@ export function suggestions(
     }
     if (!enabled() || Date.now() < cooldown || !automatic(queries(current.text, current.cursor))) return
     manual = false
-    timer = setTimeout(show, 300)
+    timer = setTimeout(show, AUTO_OPEN_DEBOUNCE_MS)
   }
 
   function toggle() {
@@ -506,11 +505,7 @@ export function suggestions(
       suppressedText = expected
       return
     }
-    context.ui.toast.show({
-      title: copy.brand,
-      message: result === "protected" ? copy.protected : copy.stale,
-      variant: "warning",
-    })
+    showToast(context, result === "protected" ? copy.protected : copy.stale, "warning")
   }
 
   function saveSelected() {
@@ -521,7 +516,7 @@ export function suggestions(
   }
 
   context.keymap.layer(() => ({
-    priority: 1000,
+    priority: MODAL_PRIORITY,
     target: composer.editor,
     enabled: open(),
     commands: [
@@ -581,12 +576,7 @@ export function suggestions(
   })
   async function frame() {
     const anchor = composer.anchor()
-    if (
-      open() &&
-      anchor &&
-      bounds !== `${anchor.x}:${anchor.y}:${anchor.width}:${context.renderer.width}:${context.renderer.height}`
-    )
-      paint()
+    if (open() && anchor && bounds !== anchorBounds(anchor)) paint()
   }
   onCleanup(() => {
     disposed = true
@@ -598,16 +588,19 @@ export function suggestions(
   return { refresh, toggle, close }
 }
 
+function lightness(color: RGBA) {
+  return (Math.max(color.r, color.g, color.b) + Math.min(color.r, color.g, color.b)) / 2
+}
+
 export function shiftLightness(color: RGBA, delta: number) {
-  const lightness = (Math.max(color.r, color.g, color.b) + Math.min(color.r, color.g, color.b)) / 2
-  const adjusted = Math.max(0, Math.min(1, lightness + delta))
+  const base = lightness(color)
+  const adjusted = Math.max(0, Math.min(1, base + delta))
   // Scaling RGB offsets from HSL lightness preserves hue and saturation, including across L = 0.5.
-  const scale =
-    lightness > 0 && lightness < 1 ? Math.min(adjusted, 1 - adjusted) / Math.min(lightness, 1 - lightness) : 0
+  const scale = base > 0 && base < 1 ? Math.min(adjusted, 1 - adjusted) / Math.min(base, 1 - base) : 0
   return RGBA.fromValues(
-    adjusted + (color.r - lightness) * scale,
-    adjusted + (color.g - lightness) * scale,
-    adjusted + (color.b - lightness) * scale,
+    adjusted + (color.r - base) * scale,
+    adjusted + (color.g - base) * scale,
+    adjusted + (color.b - base) * scale,
     color.a,
   )
 }
@@ -615,10 +608,11 @@ export function shiftLightness(color: RGBA, delta: number) {
 // Derived from the dialog surface instead of theme tokens, because many themes give every surface the same color.
 export function suggestionPalette(background: RGBA, accent: RGBA, mode: "dark" | "light") {
   const direction = mode === "dark" ? 1 : -1
+  const step = direction * (mode === "dark" ? 0.06 : 0.055)
   // Lift the menu away from the session in the direction the theme raises its own surfaces.
-  const surface = shiftLightness(background, direction * (mode === "dark" ? 0.06 : 0.055))
-  const stripe = shiftLightness(surface, direction * (mode === "dark" ? 0.06 : 0.055))
-  const accentLightness = (Math.max(accent.r, accent.g, accent.b) + Math.min(accent.r, accent.g, accent.b)) / 2
+  const surface = shiftLightness(background, step)
+  const stripe = shiftLightness(surface, step)
+  const accentLightness = lightness(accent)
   return {
     surface,
     stripe,
@@ -743,7 +737,7 @@ export function optimizePreview(
 
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })
 
-export function preview(item: Completion, width: number, limit = 3, style?: { muted: RGBA; highlight: RGBA }) {
+export function preview(item: Completion, width: number, limit = MAX_PREVIEW_LINES, style?: { muted: RGBA; highlight: RGBA }) {
   const hits = displayHits(item)
   // Lines after a hard break read as secondary detail; soft-wrapped lines keep their source line's tone.
   const lines: { chunks: TextChunk[]; width: number; detail: boolean }[] = [{ chunks: [], width: 0, detail: false }]
@@ -754,26 +748,29 @@ export function preview(item: Completion, width: number, limit = 3, style?: { mu
     }
     const text = part.segment === "\t" ? "  " : part.segment
     const columns = Bun.stringWidth(text)
-    if (lines.at(-1)!.width && lines.at(-1)!.width + columns > width)
-      lines.push({ chunks: [], width: 0, detail: lines.at(-1)!.detail })
-    const hit = hits.some((hit) => hit.start <= part.index && hit.end > part.index)
-    lines.at(-1)!.chunks.push({
+    const tail = lines.at(-1)!
+    if (tail.width && tail.width + columns > width) lines.push({ chunks: [], width: 0, detail: tail.detail })
+    const line = lines.at(-1)!
+    const hit = hits.some((span) => span.start <= part.index && span.end > part.index)
+    line.chunks.push({
       text,
       __isChunk: true,
       attributes: hit ? TextAttributes.BOLD : 0,
-      fg: hit ? style?.highlight : lines.at(-1)!.detail ? style?.muted : undefined,
+      fg: hit ? style?.highlight : line.detail ? style?.muted : undefined,
     })
-    lines.at(-1)!.width += columns
+    line.width += columns
   })
   if (lines.length <= limit) return lines.map((line) => new StyledText(line.chunks))
-  const prefix = limit === 3 ? "... " : ""
+  const prefix = limit === MAX_PREVIEW_LINES ? "... " : ""
   const suffix =
-    lines.length > 3 && Bun.stringWidth(`${prefix} (${lines.length} lines)`) <= width ? ` (${lines.length} lines)` : ""
-  const marker = limit === 3 ? prefix : "…"
+    lines.length > MAX_PREVIEW_LINES && Bun.stringWidth(`${prefix} (${lines.length} lines)`) <= width
+      ? ` (${lines.length} lines)`
+      : ""
+  const marker = limit === MAX_PREVIEW_LINES ? prefix : "…"
   const content = fitChunks(
-    lines[limit === 3 ? lines.length - 1 : limit - 1].chunks,
+    lines[limit === MAX_PREVIEW_LINES ? lines.length - 1 : limit - 1].chunks,
     Math.max(0, width - Bun.stringWidth(marker + suffix)),
-    limit === 3,
+    limit === MAX_PREVIEW_LINES,
   )
   const muted = (text: string): TextChunk => ({
     text,
@@ -783,7 +780,9 @@ export function preview(item: Completion, width: number, limit = 3, style?: { mu
   })
   return [
     ...lines.slice(0, limit - 1).map((line) => new StyledText(line.chunks)),
-    new StyledText(limit === 3 ? [muted(marker), ...content, muted(suffix)] : [...content, muted(marker + suffix)]),
+    new StyledText(
+      limit === MAX_PREVIEW_LINES ? [muted(marker), ...content, muted(suffix)] : [...content, muted(marker + suffix)],
+    ),
   ]
 }
 
@@ -805,15 +804,6 @@ function fitChunks(chunks: readonly TextChunk[], width: number, tail = false) {
   return tail ? result.reverse() : result
 }
 
-export function formatTime(time: number, now: Date) {
-  const date = new Date(time)
-  if (!Number.isFinite(date.getTime())) return ""
-  const clock = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
-  if (date.toDateString() === now.toDateString()) return clock
-  const day = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-  return `${date.getFullYear() === now.getFullYear() ? "" : `${date.getFullYear()}-`}${day} ${clock}`
-}
-
 export function suggestionWindow(
   total: number,
   selected: number,
@@ -825,23 +815,18 @@ export function suggestionWindow(
   let height = 0
   for (let index = 0; index < total && height < budget; index++) height += measure(index)
   height = Math.max(1, Math.min(budget, height))
-  if (selected < 0) {
-    const start = Math.max(0, Math.min(first, total - 1))
-    let used = 0
-    let end = start
-    while (end < total && used + measure(end) <= height) used += measure(end++)
-    return { start, end, height }
-  }
-  let start = Math.max(0, Math.min(first, selected))
+  if (selected < 0) return fillWindow(total, Math.max(0, Math.min(first, total - 1)), height, measure)
+  const initialStart = Math.max(0, Math.min(first, selected))
   // Every candidate occupies at least one row; a distant selection never needs an all-results scan.
-  if (selected - start >= height) start = selected - height + 1
-  while (
-    Array.from({ length: selected - start + 1 }, (_, index) => measure(start + index)).reduce(
-      (sum, value) => sum + value,
-      0,
-    ) > height
-  )
-    start++
+  const start = selected - initialStart >= height ? selected - height + 1 : initialStart
+  const spanHeights = Array.from({ length: selected - start + 1 }, (_, offset) => measure(start + offset))
+  let span = spanHeights.reduce((sum, value) => sum + value, 0)
+  let offset = 0
+  while (offset < spanHeights.length && span > height) span -= spanHeights[offset++]
+  return fillWindow(total, start + offset, height, measure)
+}
+
+function fillWindow(total: number, start: number, height: number, measure: (index: number) => number) {
   let used = 0
   let end = start
   while (end < total && used + measure(end) <= height) used += measure(end++)

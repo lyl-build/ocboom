@@ -3,12 +3,36 @@ import { decodeHTML } from "entities"
 
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" })
 const MAX_CODE_LINES = 60
+const MIN_SPLIT_CODE_LINES = 4
+const MIN_CODE_LINE_LENGTH = 4
+const MIN_ATOM_LENGTH = 3
+const MIN_HAN_ATOM_CHARS = 2
+const HAN_CHAR_GLOBAL = /\p{Script=Han}/gu
+const PUNCTUATION_ONLY = /^[{}()[\];,.:=+\-*/<>!?]+$/
+const BRACKET_ONLY = /^[{}()[\];,]+$/
+const PROTECTED_SPAN = /(?:https?:\/\/|www\.)\S+|\d+(?:[.,]\d+)+/g
+const ABBREVIATION_END = /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|e\.g|i\.e|vs|etc)|\b[A-Z])\.$/i
 
 export type FragmentTier = 0 | 1 | 2
 export type ConversationFragment = { text: string; tier: FragmentTier }
 
+type MarkdownBlock =
+  | { kind: "code"; text: string }
+  | { kind: "html"; text: string }
+  | { kind: "prose"; tokens: Token[]; split: boolean; tier: FragmentTier }
+
 export function extract(markdown: string): string[] {
-  return blocks(marked.lexer(markdown)).filter((text) => text.trim())
+  const result: string[] = []
+  visitBlocks(marked.lexer(markdown), (block) => {
+    if (block.kind === "code" || block.kind === "html") {
+      if (block.text.trim()) result.push(block.text)
+      return
+    }
+    prose(block.tokens, block.split).forEach((text) => {
+      if (text.trim()) result.push(text)
+    })
+  })
+  return result
 }
 
 // Single-pass structured extraction for conversation autocomplete: keeps prose and full code blocks,
@@ -24,72 +48,49 @@ export function extractConversation(markdown: string): ConversationFragment[] {
   const pushAtom = (raw: string, tier: FragmentTier) => {
     const text = raw.trim()
     if (!text) return
-    const han = (text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 2
-    if (!han && text.length < 3) return
-    if (/^[{}()[\];,.:=+\-*/<>!?]+$/.test(text)) return
+    const hasEnoughHan = (text.match(HAN_CHAR_GLOBAL)?.length ?? 0) >= MIN_HAN_ATOM_CHARS
+    if (!hasEnoughHan && text.length < MIN_ATOM_LENGTH) return
+    if (PUNCTUATION_ONLY.test(text)) return
     push(text, tier)
   }
-  const visit = (tokens: Token[]) => {
-    tokens.forEach((token) => {
-      if (token.type === "code") {
-        const code = token as Tokens.Code
-        const lines = code.text.split(/\r?\n/)
-        // Keep tiny 1-3 line code snippets cohesive; split longer blocks (which fold in the 3-row preview) into single lines.
-        if (lines.length >= 4) {
-          lines
-            .map((line) => line.trim())
-            .filter((line) => line.length >= 4 && !/^[{}()[\];,]+$/.test(line))
-            .slice(0, MAX_CODE_LINES)
-            .forEach((line) => pushAtom(line, 1))
-        }
-        push(code.text, 2)
-        return
-      }
-      if (token.type === "html") return push((token as Tokens.HTML).text, 2)
-      if (token.type === "blockquote") return visit((token as Tokens.Blockquote).tokens)
-      if (token.type === "list") return (token as Tokens.List).items.forEach((item) => visit(item.tokens))
-      if (token.type === "table") {
-        const table = token as Tokens.Table
-        ;[...table.header, ...table.rows.flat()].forEach((cell) => {
-          const atoms: string[] = []
-          prose(cell.tokens, true, atoms).forEach((text) => push(text, 1))
-          atoms.forEach((atom) => pushAtom(atom, 0))
-        })
-        return
-      }
-      if (token.type === "heading") {
-        const atoms: string[] = []
-        prose((token as Tokens.Heading).tokens, false, atoms).forEach((text) => push(text, 2))
-        atoms.forEach((atom) => pushAtom(atom, 0))
-        return
-      }
-      if (token.type === "paragraph" || token.type === "text") {
-        const atoms: string[] = []
-        prose(token.tokens ?? marked.Lexer.lexInline(token.text), true, atoms).forEach((text) => push(text, 2))
-        atoms.forEach((atom) => pushAtom(atom, 0))
-      }
-    })
-  }
-  visit(marked.lexer(markdown))
+  visitBlocks(marked.lexer(markdown), (block) => {
+    if (block.kind === "code") {
+      const lines = block.text.split(/\r?\n/)
+      // Keep tiny 1-3 line code snippets cohesive; split longer blocks (which fold in the 3-row preview) into single lines.
+      if (lines.length >= MIN_SPLIT_CODE_LINES)
+        lines
+          .map((line) => line.trim())
+          .filter((line) => line.length >= MIN_CODE_LINE_LENGTH && !BRACKET_ONLY.test(line))
+          .slice(0, MAX_CODE_LINES)
+          .forEach((line) => pushAtom(line, 1))
+      push(block.text, 2)
+      return
+    }
+    if (block.kind === "html") return push(block.text, 2)
+    const atoms: string[] = []
+    prose(block.tokens, block.split, atoms).forEach((text) => push(text, block.tier))
+    atoms.forEach((atom) => pushAtom(atom, 0))
+  })
   return [...best.values()]
 }
 
-function blocks(tokens: Token[]): string[] {
-  return tokens.flatMap((token): string[] => {
-    if (token.type === "code" || token.type === "html") return [token.text]
-    if (token.type === "blockquote") return blocks((token as Tokens.Blockquote).tokens)
-    if (token.type === "list") return (token as Tokens.List).items.flatMap((item) => blocks(item.tokens))
+function visitBlocks(tokens: Token[], emit: (block: MarkdownBlock) => void) {
+  tokens.forEach((token) => {
+    if (token.type === "code") return emit({ kind: "code", text: (token as Tokens.Code).text })
+    if (token.type === "html") return emit({ kind: "html", text: (token as Tokens.HTML).text })
+    if (token.type === "blockquote") return visitBlocks((token as Tokens.Blockquote).tokens, emit)
+    if (token.type === "list") return (token as Tokens.List).items.forEach((item) => visitBlocks(item.tokens, emit))
     if (token.type === "table") {
       const table = token as Tokens.Table
-      return [
-        ...table.header.flatMap((cell) => prose(cell.tokens)),
-        ...table.rows.flatMap((row) => row.flatMap((cell) => prose(cell.tokens))),
-      ]
+      ;[...table.header, ...table.rows.flat()].forEach((cell) =>
+        emit({ kind: "prose", tokens: cell.tokens, split: true, tier: 1 }),
+      )
+      return
     }
-    if (token.type === "heading") return prose((token as Tokens.Heading).tokens, false)
+    if (token.type === "heading")
+      return emit({ kind: "prose", tokens: (token as Tokens.Heading).tokens, split: false, tier: 2 })
     if (token.type === "paragraph" || token.type === "text")
-      return prose(token.tokens ?? marked.Lexer.lexInline(token.text))
-    return []
+      emit({ kind: "prose", tokens: token.tokens ?? marked.Lexer.lexInline(token.text), split: true, tier: 2 })
   })
 }
 
@@ -117,29 +118,30 @@ function prose(tokens: Token[], split = true, atoms?: string[]): string[] {
     if (part.protected) line.protected.push([line.text.length, line.text.length + text.length])
     line.text += text
   })
-  return lines.flatMap((line) => {
-    if (!split) return [line.text.trim()]
-    const protectedRanges = [
-      ...line.protected,
-      ...Array.from(line.text.matchAll(/(?:https?:\/\/|www\.)\S+|\d+(?:[.,]\d+)+/g), (match): [number, number] => [
-        match.index,
-        match.index + match[0].length,
-      ]),
-    ]
-    const result: string[] = []
-    let start = 0
-    Array.from(sentences.segment(line.text)).forEach((segment) => {
-      const end = segment.index + segment.segment.length
-      const boundary = line.text.slice(0, end).trimEnd().length
-      if (
-        end < line.text.length &&
-        (protectedRanges.some(([from, to]) => boundary > from && boundary < to) ||
-          /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|e\.g|i\.e|vs|etc)|\b[A-Z])\.$/i.test(line.text.slice(start, boundary)))
-      )
-        return
-      result.push(line.text.slice(start, end).trim())
-      start = end
-    })
-    return result
+  return lines.flatMap((line) => (split ? splitSentences(line) : [line.text.trim()]))
+}
+
+function splitSentences(line: { text: string; protected: [number, number][] }) {
+  const protectedRanges = [
+    ...line.protected,
+    ...Array.from(line.text.matchAll(PROTECTED_SPAN), (match): [number, number] => [
+      match.index,
+      match.index + match[0].length,
+    ]),
+  ]
+  const result: string[] = []
+  let start = 0
+  Array.from(sentences.segment(line.text)).forEach((segment) => {
+    const end = segment.index + segment.segment.length
+    const boundary = line.text.slice(0, end).trimEnd().length
+    if (
+      end < line.text.length &&
+      (protectedRanges.some(([from, to]) => boundary > from && boundary < to) ||
+        ABBREVIATION_END.test(line.text.slice(start, boundary)))
+    )
+      return
+    result.push(line.text.slice(start, end).trim())
+    start = end
   })
+  return result
 }

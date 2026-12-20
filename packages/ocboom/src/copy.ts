@@ -90,3 +90,12 @@ export const copy = {
   optimizeError: "Could not optimize the prompt. Check your model connection and try again.",
   optimizeStale: "The draft changed. Close the dialog and trigger optimization again.",
 } as const
+
+export function formatTime(time: number, now: Date) {
+  const date = new Date(time)
+  if (!Number.isFinite(date.getTime())) return ""
+  const clock = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+  if (date.toDateString() === now.toDateString()) return clock
+  const day = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+  return `${date.getFullYear() === now.getFullYear() ? "" : `${date.getFullYear()}-`}${day} ${clock}`
+}

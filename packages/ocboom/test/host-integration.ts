@@ -7,6 +7,7 @@ import { conversationHistory } from "../src/history"
 import { libraryDialog } from "../src/library-dialog"
 import { suggestionPalette } from "../src/suggestions"
 import { createRoot, createSignal } from "solid-js"
+import { createStore } from "solid-js/store"
 import assert from "node:assert/strict"
 
 // Test-only observer around the packaged entry. All services are the official host's.
@@ -204,11 +205,64 @@ export default Plugin.define({
           })
           await until(() => test.status() === "ready" && test.entries().length === 0)
           test.dispose()
+          // Regression: live in-place SolidJS store pushes and assistant completion updates must re-run merge.
+          type StoreMessage = ReturnType<typeof context.data.session.message.list>[number]
+          const [liveStore, setLiveStore] = createStore<{ list: StoreMessage[] }>({
+            list: [{ id: "live-1", type: "user", text: "Initial live message", time: { created: 1 } } as StoreMessage],
+          })
+          const liveTest = createRoot((dispose) => {
+            const [session] = createSignal<string | undefined>("live-ses")
+            const history = conversationHistory(
+              {
+                ...context,
+                data: {
+                  ...context.data,
+                  session: {
+                    ...context.data.session,
+                    message: {
+                      list: () => liveStore.list,
+                      sync: async () => {},
+                    },
+                  },
+                },
+                client: {
+                  ...context.client,
+                  message: {
+                    ...context.client.message,
+                    list: async () => ({ data: [], cursor: { next: null } }),
+                  },
+                },
+              } as unknown as typeof context,
+              session,
+            )
+            return { ...history, dispose }
+          })
+          await until(() => liveTest.status() === "ready" && liveTest.entries().some((item) => item.text === "Initial live message"))
+          setLiveStore("list", liveStore.list.length, {
+            id: "live-2",
+            type: "user",
+            text: "Second live message pushed in place",
+            time: { created: 2 },
+          } as StoreMessage)
+          await until(() => liveTest.entries().some((item) => item.text === "Second live message pushed in place"))
+          const assistantIdx = liveStore.list.length
+          setLiveStore("list", assistantIdx, {
+            id: "live-3",
+            type: "assistant",
+            content: [{ type: "text", text: "Completed assistant reply." }],
+            time: { created: 3 },
+          } as StoreMessage)
+          await Bun.sleep(40)
+          assert.ok(!liveTest.entries().some((item) => item.text === "Completed assistant reply."))
+          setLiveStore("list", assistantIdx, "time", { created: 3, completed: 4 })
+          await until(() => liveTest.entries().some((item) => item.text === "Completed assistant reply."))
+          liveTest.dispose()
           return {
             partial: 200,
             retry: true,
             cancellation: true,
             revert: true,
+            liveStore: true,
           }
         }
         if (action.cmd === "dispatch") context.keymap.dispatch(action.id!)

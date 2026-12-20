@@ -4,21 +4,23 @@ import type { Context, SlotMap } from "@opencode/plugin/tui/context"
 export type TextEdit = { start: number; end: number; text: string }
 export type Snapshot = ReturnType<typeof snapshot>
 
+const MAX_COMPOSER_ANCESTOR_DEPTH = 4
+
 export function snapshot(editor: TextareaRenderable, session: string | undefined) {
   const selection = editor.getSelection()
   return {
     editor,
     session,
     text: editor.plainText,
-    cursor: editor.getTextRange(0, editor.cursorOffset).length,
+    cursor: toCharIndex(editor, editor.cursorOffset),
     selection: selection && {
-      start: editor.getTextRange(0, selection.start).length,
-      end: editor.getTextRange(0, selection.end).length,
+      start: toCharIndex(editor, selection.start),
+      end: toCharIndex(editor, selection.end),
     },
     marks: editor.extmarks.getAll().map((mark) => ({
       id: mark.id,
-      start: editor.getTextRange(0, mark.start).length,
-      end: editor.getTextRange(0, mark.end).length,
+      start: toCharIndex(editor, mark.start),
+      end: toCharIndex(editor, mark.end),
       type: mark.typeId,
       virtual: mark.virtual,
       data: JSON.stringify(mark.data),
@@ -30,14 +32,7 @@ export function snapshot(editor: TextareaRenderable, session: string | undefined
 export function applyEdit(saved: Snapshot, current: Snapshot, edit: TextEdit) {
   if (!sameSnapshot(saved, current)) return "stale"
   if (edit.start < 0 || edit.end < edit.start || edit.end > saved.text.length) return "range"
-  if (
-    saved.marks.some(
-      (mark) =>
-        (edit.start < mark.end && edit.end > mark.start) ||
-        (edit.start === edit.end && edit.start > mark.start && edit.start < mark.end),
-    )
-  )
-    return "protected"
+  if (saved.marks.some((mark) => overlapsMark(edit, mark))) return "protected"
   const range = measureRange(current.editor, saved.text, edit)
   if (!range) return "range"
   replaceRange(current.editor, range.start, range.end, edit.text)
@@ -55,44 +50,17 @@ export function applyOptimized(saved: Snapshot, current: Snapshot, text: string)
         { start: preserved.at(-1)!.end, end: saved.text.length, text: "" },
       ]
     : [{ start: 0, end: saved.text.length, text }]
-  const measured = edits
+  const pending = edits
     .filter((edit) => saved.text.slice(edit.start, edit.end) !== edit.text)
     .toSorted((a, b) => b.start - a.start)
+  const measured = pending
     .map((edit) => measureRange(current.editor, saved.text, edit))
-  if (measured.some((item) => !item)) return "range"
-  measured.forEach((item) => replaceRange(current.editor, item!.start, item!.end, item!.text))
+    .filter((item): item is TextEdit => item !== undefined)
+  if (measured.length !== pending.length) return "range"
+  measured.forEach((item) => replaceRange(current.editor, item.start, item.end, item.text))
   current.editor.clearSelection()
   current.editor.cursorOffset = current.editor.editBuffer.measureText(text)
   return "applied"
-}
-
-function sameSnapshot(saved: Snapshot, current: Snapshot) {
-  return (
-    saved.editor === current.editor &&
-    !saved.editor.isDestroyed &&
-    saved.session === current.session &&
-    saved.text === current.text &&
-    saved.cursor === current.cursor &&
-    JSON.stringify(saved.selection) === JSON.stringify(current.selection) &&
-    JSON.stringify(saved.marks) === JSON.stringify(current.marks)
-  )
-}
-
-function measureRange(editor: TextareaRenderable, source: string, edit: TextEdit) {
-  const start = editor.editBuffer.measureText(source.slice(0, edit.start))
-  const end = editor.editBuffer.measureText(source.slice(0, edit.end))
-  // Reject a JS index inside a grapheme, rather than silently rounding the edit.
-  if (editor.getTextRange(0, start).length !== edit.start || editor.getTextRange(0, end).length !== edit.end) return
-  return { start, end, text: edit.text }
-}
-
-function replaceRange(editor: TextareaRenderable, start: number, end: number, text: string) {
-  if (start !== end) editor.setSelection(start, end)
-  if (start === end) {
-    editor.clearSelection()
-    editor.cursorOffset = start
-  }
-  editor.insertText(text)
 }
 
 export function savedText(saved: Snapshot, selection = false) {
@@ -182,13 +150,57 @@ export function bindComposer(context: Context, input: SlotMap["prompt.footer"], 
   }
 }
 
+function toCharIndex(editor: TextareaRenderable, offset: number) {
+  return editor.getTextRange(0, offset).length
+}
+
+function overlapsMark(edit: TextEdit, mark: { start: number; end: number }) {
+  return (
+    (edit.start < mark.end && edit.end > mark.start) ||
+    (edit.start === edit.end && edit.start > mark.start && edit.start < mark.end)
+  )
+}
+
+function sameSnapshot(saved: Snapshot, current: Snapshot) {
+  return (
+    saved.editor === current.editor &&
+    !saved.editor.isDestroyed &&
+    saved.session === current.session &&
+    saved.text === current.text &&
+    saved.cursor === current.cursor &&
+    JSON.stringify(saved.selection) === JSON.stringify(current.selection) &&
+    JSON.stringify(saved.marks) === JSON.stringify(current.marks)
+  )
+}
+
+function measureRange(editor: TextareaRenderable, source: string, edit: TextEdit): TextEdit | undefined {
+  const start = editor.editBuffer.measureText(source.slice(0, edit.start))
+  const end = editor.editBuffer.measureText(source.slice(0, edit.end))
+  // Reject a JS index inside a grapheme, rather than silently rounding the edit.
+  if (toCharIndex(editor, start) !== edit.start || toCharIndex(editor, end) !== edit.end) return
+  return { start, end, text: edit.text }
+}
+
+function replaceRange(editor: TextareaRenderable, start: number, end: number, text: string) {
+  if (start !== end) editor.setSelection(start, end)
+  if (start === end) {
+    editor.clearSelection()
+    editor.cursorOffset = start
+  }
+  editor.insertText(text)
+}
+
 function findComposer(marker: Renderable, root: Renderable) {
   const editors = (node: Renderable): TextareaRenderable[] =>
     node instanceof TextareaRenderable && !(node instanceof InputRenderable)
       ? [node]
       : node.getChildren().flatMap((child) => editors(child))
   // The 2.3.0 footer and editor share the prompt container. Never search the app.
-  for (let node = marker.parent, depth = 0; node && node !== root && depth < 4; node = node.parent, depth++) {
+  for (
+    let node = marker.parent, depth = 0;
+    node && node !== root && depth < MAX_COMPOSER_ANCESTOR_DEPTH;
+    node = node.parent, depth++
+  ) {
     const found = editors(node)
     if (found.length > 1) return
     if (found.length === 1) return { editor: found[0], anchor: node }

@@ -5,44 +5,31 @@ import { createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack } f
 import { avatarImage, supportsGraphics } from "./avatar"
 import type { Snapshot } from "./composer"
 import { copy } from "./copy"
-import { DialogBody, DialogFooter, DialogHeader, closeOnAbort, type DialogAction } from "./dialog"
+import {
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogScrollText,
+  DialogTextarea,
+  MODAL_PRIORITY,
+  NARROW_DIALOG_WIDTH,
+  closeOnAbort,
+  showToast,
+  textStats,
+  type DialogAction,
+} from "./dialog"
 import type { Library } from "./library"
-import { generateOptimizedPrompt, prepareOptimizeInput, type OptimizeMode } from "./optimize"
+import { OPTIMIZE_MODES, generateOptimizedPrompt, prepareOptimizeInput, type OptimizeMode } from "./optimize"
 
-const MODES = [
-  {
-    mode: "clarify" as const,
-    icon: "✨",
-    tab: copy.clarifyTab,
-    detail: copy.optimizeDetail,
-    title: copy.optimizeTitle,
-    status: copy.optimizingStatus,
-  },
-  {
-    mode: "deeper" as const,
-    icon: "🔬",
-    tab: copy.deeperTab,
-    detail: copy.deepenDetail,
-    title: copy.deepenTitle,
-    status: copy.deepeningStatus,
-  },
-  {
-    mode: "ambitious" as const,
-    icon: "🚀",
-    tab: copy.ambitiousTab,
-    detail: copy.ambitiousDetail,
-    title: copy.ambitiousTitle,
-    status: copy.escalatingStatus,
-  },
-  {
-    mode: "rage" as const,
-    icon: "🤬",
-    tab: copy.rageTab,
-    detail: copy.rageDetail,
-    title: copy.rageTitle,
-    status: copy.ragingStatus,
-  },
-] as const
+const AVATAR_MIN_WIDTH = 80
+const AVATAR_MIN_HEIGHT = 24
+const AVATAR_WIDTH = 10
+const AVATAR_HEIGHT = 4
+const MAX_PREVIEW_LINES = 18
+const MAX_EDITOR_ROWS = 14
+const MIN_EDITOR_ROWS = 3
+const ERROR_SUMMARY_MAX_CHARS = 160
 
 export function optimizeDialog(
   context: Context,
@@ -74,7 +61,7 @@ export function optimizeDialog(
     })
     const dimensions = useTerminalDimensions()
     const dialog = context.theme.surface("dialog")
-    const narrow = () => dimensions().width < 60
+    const narrow = () => dimensions().width < NARROW_DIALOG_WIDTH
     const [graphics, setGraphics] = createSignal(supportsGraphics(context.renderer))
     const refreshGraphics = () => setGraphics(supportsGraphics(context.renderer))
     context.renderer.on("capabilities", refreshGraphics)
@@ -87,15 +74,31 @@ export function optimizeDialog(
     const [error, setError] = createSignal("")
     const [saving, setSaving] = createSignal(false)
     const [lines, setLines] = createSignal(1)
-    const [rows, setRows] = createSignal(3)
+    const [rows, setRows] = createSignal(MIN_EDITOR_ROWS)
     const cache = new Map<OptimizeMode, string>()
     let scroll: ScrollBoxRenderable
     let body: TextareaRenderable | undefined
 
-    const active = () => MODES.find((item) => item.mode === activeMode())!
+    const active = () => OPTIMIZE_MODES.find((item) => item.mode === activeMode())!
     const modelName = () => context.ui.model.current()?.modelID
+    const currentText = () => (status() === "editing" ? (body?.plainText ?? result()) : result())
     const showAvatar = () =>
-      graphics() && dimensions().width >= 80 && dimensions().height >= 24 && status() !== "editing"
+      graphics() &&
+      dimensions().width >= AVATAR_MIN_WIDTH &&
+      dimensions().height >= AVATAR_MIN_HEIGHT &&
+      status() !== "editing"
+
+    const setCachedResult = (targetMode: OptimizeMode, text: string) => {
+      cache.set(targetMode, text)
+      setCachedModes([...cache.keys()])
+    }
+
+    const showReadyResult = (text: string) => {
+      setError("")
+      setResult(text)
+      setLines(text.split("\n").length)
+      setStatus("ready")
+    }
 
     const start = (targetMode = activeMode(), force = false) => {
       stopRequest()
@@ -103,10 +106,7 @@ export function optimizeDialog(
       if (!force) {
         const cached = cache.get(targetMode)
         if (cached !== undefined) {
-          setError("")
-          setResult(cached)
-          setLines(cached.split("\n").length)
-          setStatus("ready")
+          showReadyResult(cached)
           scroll?.scrollTo(0)
           return
         }
@@ -134,11 +134,8 @@ export function optimizeDialog(
         (text) => {
           if (current.signal.aborted || signal.aborted) return
           stopRequest()
-          cache.set(targetMode, text)
-          setCachedModes([...cache.keys()])
-          setResult(text)
-          setLines(text.split("\n").length)
-          setStatus("ready")
+          setCachedResult(targetMode, text)
+          showReadyResult(text)
         },
         (reason: unknown) => {
           if (current.signal.aborted || signal.aborted) return
@@ -156,8 +153,8 @@ export function optimizeDialog(
     }
 
     const stepMode = (delta: 1 | -1) => {
-      const index = MODES.findIndex((item) => item.mode === activeMode())
-      switchMode(MODES[(index + delta + MODES.length) % MODES.length].mode)
+      const index = OPTIMIZE_MODES.findIndex((item) => item.mode === activeMode())
+      switchMode(OPTIMIZE_MODES[(index + delta + OPTIMIZE_MODES.length) % OPTIMIZE_MODES.length].mode)
     }
 
     const close = () => {
@@ -166,10 +163,7 @@ export function optimizeDialog(
     }
 
     const applyResult = (text: string) => {
-      if (!text.trim()) {
-        context.ui.toast.show({ title: copy.brand, message: copy.optimizeEmpty, variant: "warning" })
-        return
-      }
+      if (!text.trim()) return showToast(context, copy.optimizeEmpty, "warning")
       stopRequest()
       context.ui.dialog.clear()
       queueMicrotask(() => apply(target, text))
@@ -178,28 +172,22 @@ export function optimizeDialog(
     const save = () => {
       const state = status()
       if (saving() || (state !== "ready" && state !== "editing")) return
-      const text = state === "editing" ? (body?.plainText ?? result()) : result()
+      const text = currentText()
       if (state === "editing") setResult(text)
-      if (!text.trim()) {
-        context.ui.toast.show({ title: copy.brand, message: copy.emptyText, variant: "warning" })
-        return
-      }
+      if (!text.trim()) return showToast(context, copy.emptyText, "warning")
       setSaving(true)
       void library
         .save({ text })
         .then(
           (outcome) => {
             if (signal.aborted) return
-            if (outcome.status === "empty")
-              return context.ui.toast.show({ title: copy.brand, message: copy.emptyText, variant: "warning" })
-            if (outcome.status === "duplicate")
-              return context.ui.toast.show({ title: copy.brand, message: copy.duplicate })
-            if (outcome.status === "conflict")
-              return context.ui.toast.show({ title: copy.brand, message: copy.conflict, variant: "warning" })
-            context.ui.toast.show({ title: copy.brand, message: copy.saved })
+            if (outcome.status === "empty") return showToast(context, copy.emptyText, "warning")
+            if (outcome.status === "duplicate") return showToast(context, copy.duplicate)
+            if (outcome.status === "conflict") return showToast(context, copy.conflict, "warning")
+            showToast(context, copy.saved)
           },
           () => {
-            if (!signal.aborted) context.ui.toast.show({ title: copy.brand, message: copy.failed, variant: "error" })
+            if (!signal.aborted) showToast(context, copy.failed, "error")
           },
         )
         .finally(() => setSaving(false))
@@ -213,17 +201,14 @@ export function optimizeDialog(
 
     const leaveEdit = () => {
       if (status() !== "editing") return
-      const edited = body?.plainText ?? result()
-      cache.set(activeMode(), edited)
-      setCachedModes([...cache.keys()])
-      setResult(edited)
-      setLines(edited.split("\n").length)
-      setStatus("ready")
+      const edited = currentText()
+      setCachedResult(activeMode(), edited)
+      showReadyResult(edited)
     }
 
     context.keymap.layer(() => ({
       mode: "modal",
-      priority: 1000,
+      priority: MODAL_PRIORITY,
       commands: [
         { bind: "up", enabled: status() === "ready", run: () => scroll.scrollBy(-1) },
         { bind: "down", enabled: status() === "ready", run: () => scroll.scrollBy(1) },
@@ -239,17 +224,10 @@ export function optimizeDialog(
           enabled: status() === "ready" || status() === "error",
           run: () => (status() === "error" ? start(activeMode(), true) : applyResult(result())),
         },
-        {
-          bind: "ctrl+r",
-          enabled: status() === "editing",
-          run: () => applyResult(body?.plainText ?? result()),
-        },
+        { bind: "ctrl+r", enabled: status() === "editing", run: () => applyResult(currentText()) },
         { bind: "ctrl+e", enabled: status() === "ready", run: enterEdit },
         { bind: "ctrl+s", enabled: status() === "ready" || status() === "editing", run: save },
-        {
-          bind: "escape",
-          run: () => (status() === "editing" ? leaveEdit() : close()),
-        },
+        { bind: "escape", run: () => (status() === "editing" ? leaveEdit() : close()) },
       ],
     }))
 
@@ -261,29 +239,31 @@ export function optimizeDialog(
       return copy.optimizeDialogTitle
     }
 
+    // Track the reactive `result()` signal directly so line/char counts update live while editing.
     const metadata = () => {
-      const current = status() === "editing" ? (body?.plainText ?? result()) : result()
       const model = modelName()
       return [
-        copy.lines(current.split("\n").length),
-        copy.chars(Array.from(current).length),
+        ...textStats(result()),
         ...(prepared.attachments.length ? [copy.attachmentsKept(prepared.attachments.length)] : []),
         ...(model ? [model] : []),
       ].join(" · ")
     }
 
+    const saveAction = (): DialogAction => ({
+      title: saving() ? copy.saving : copy.save,
+      key: saving() ? undefined : "ctrl+s",
+      run: save,
+      disabled: saving(),
+    })
+
     const leftActions = (): DialogAction[] => {
       if (status() === "loading") return [{ title: copy.cancel, key: "esc", run: close }]
       if (status() === "error") return [{ title: copy.close, key: "esc", run: close }]
-      if (status() === "editing")
-        return [
-          { title: copy.back, key: "esc", run: leaveEdit },
-          { title: saving() ? copy.saving : copy.save, key: saving() ? undefined : "ctrl+s", run: save, disabled: saving() },
-        ]
+      if (status() === "editing") return [{ title: copy.back, key: "esc", run: leaveEdit }, saveAction()]
       return [
         { title: copy.discardResult, key: "esc", run: close },
         { title: copy.edit, key: "ctrl+e", run: enterEdit },
-        { title: saving() ? copy.saving : copy.save, key: saving() ? undefined : "ctrl+s", run: save, disabled: saving() },
+        saveAction(),
         { title: copy.regenerate, key: "r", run: () => start(activeMode(), true) },
       ]
     }
@@ -291,8 +271,7 @@ export function optimizeDialog(
     const rightActions = (): DialogAction[] => {
       if (status() === "error") return [{ title: copy.retry, key: "enter", run: () => start(activeMode(), true) }]
       if (status() === "ready") return [{ title: copy.replace, key: "enter", run: () => applyResult(result()) }]
-      if (status() === "editing")
-        return [{ title: copy.replace, key: "ctrl+r", run: () => applyResult(body?.plainText ?? result()) }]
+      if (status() === "editing") return [{ title: copy.replace, key: "ctrl+r", run: () => applyResult(currentText()) }]
       return []
     }
 
@@ -309,7 +288,7 @@ export function optimizeDialog(
         backgroundColor={dialog.background.raised.base}
       >
         <box flexDirection="row" gap={narrow() ? 1 : 2} flexShrink={1}>
-          <For each={MODES}>
+          <For each={OPTIMIZE_MODES}>
             {(item) => {
               const selected = () => activeMode() === item.mode
               const cached = () => cachedModes().includes(item.mode)
@@ -349,16 +328,16 @@ export function optimizeDialog(
           </box>
         }
       >
-        <box flexDirection="row" gap={2} height={4} flexShrink={0}>
+        <box flexDirection="row" gap={2} height={AVATAR_HEIGHT} flexShrink={0}>
           <image
             id="ocboom.dialog.avatar"
             source={avatarImage(context.renderer, activeMode(), dialog.background.base)}
-            width={10}
-            height={4}
+            width={AVATAR_WIDTH}
+            height={AVATAR_HEIGHT}
             fit="fit"
             flexShrink={0}
           />
-          <box flexDirection="column" justifyContent="center" flexGrow={1} minWidth={0} height={4}>
+          <box flexDirection="column" justifyContent="center" flexGrow={1} minWidth={0} height={AVATAR_HEIGHT}>
             <text fg={dialog.text.base} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
               {active().title}
             </text>
@@ -383,71 +362,44 @@ export function optimizeDialog(
         </Show>
         <Switch>
           <Match when={status() === "loading"}>
-            <box
-              border={["left"]}
-              borderStyle="heavy"
-              borderColor={dialog.text.formfield.focused}
-              paddingLeft={1}
-              flexShrink={0}
-            >
+            <DialogPanel borderColor={dialog.text.formfield.focused}>
               <text fg={dialog.text.muted} wrapMode="none" truncate>
                 {`${active().status(elapsed())}${modelName() ? ` · ${modelName()}` : ""}`}
               </text>
-            </box>
+            </DialogPanel>
           </Match>
           <Match when={status() === "error"}>
-            <box
-              border={["left"]}
-              borderStyle="heavy"
-              borderColor={dialog.text.feedback.error.base}
-              paddingLeft={1}
-              flexShrink={0}
-            >
+            <DialogPanel borderColor={dialog.text.feedback.error.base}>
               <text fg={dialog.text.feedback.error.base}>{error()}</text>
-            </box>
+            </DialogPanel>
           </Match>
           <Match when={status() === "ready"}>
-            <box
-              border={["left"]}
-              borderStyle="heavy"
-              borderColor={dialog.text.formfield.focused}
-              paddingLeft={1}
-              flexShrink={0}
-            >
-              <scrollbox
-                ref={(node) => (scroll = node)}
-                height={Math.max(1, Math.min(18, dimensions().height - (narrow() ? 22 : showAvatar() ? 19 : 17), lines()))}
-              >
-                <text
-                  ref={(node) => {
-                    const sync = () => setLines(node.virtualLineCount)
-                    node.on("line-info-change", sync)
-                    onCleanup(() => node.off("line-info-change", sync))
-                  }}
-                  fg={dialog.text.base}
-                >
-                  {result()}
-                </text>
-              </scrollbox>
-            </box>
+            <DialogScrollText
+              context={context}
+              text={result()}
+              height={Math.max(
+                1,
+                Math.min(MAX_PREVIEW_LINES, dimensions().height - (narrow() ? 22 : showAvatar() ? 19 : 17), lines()),
+              )}
+              onRef={(node) => (scroll = node)}
+              onLines={setLines}
+            />
             <text fg={dialog.text.muted} wrapMode="none" truncate>
               {metadata()}
             </text>
           </Match>
           <Match when={status() === "editing"}>
-            <EditTextarea
-              initial={untrack(result)}
-              rows={rows()}
-              heightLimit={dimensions().height - (narrow() ? 20 : 15)}
-              textColor={dialog.text.base}
-              backgroundColor={dialog.background.base}
-              borderColor={dialog.text.formfield.focused}
-              placeholderColor={dialog.text.muted}
-              onReady={(node) => {
-                body = node
-                setRows(node.virtualLineCount)
-              }}
-              onChange={(node) => {
+            <DialogTextarea
+              context={context}
+              initialValue={untrack(result)}
+              height={Math.max(
+                MIN_EDITOR_ROWS,
+                Math.min(rows() + 1, MAX_EDITOR_ROWS, dimensions().height - (narrow() ? 20 : 15)),
+              )}
+              focusEnd
+              onRef={(node) => (body = node)}
+              onReady={(node) => setRows(node.virtualLineCount)}
+              onContentChange={(node) => {
                 setResult(node.plainText)
                 setRows(node.virtualLineCount)
               }}
@@ -463,47 +415,11 @@ export function optimizeDialog(
   })
 }
 
-function EditTextarea(props: {
-  initial: string
-  rows: number
-  heightLimit: number
-  textColor: ReturnType<Context["theme"]["surface"]>["text"]["base"]
-  backgroundColor: ReturnType<Context["theme"]["surface"]>["background"]["base"]
-  borderColor: ReturnType<Context["theme"]["surface"]>["text"]["formfield"]["focused"]
-  placeholderColor: ReturnType<Context["theme"]["surface"]>["text"]["muted"]
-  onReady: (node: TextareaRenderable) => void
-  onChange: (node: TextareaRenderable) => void
-}) {
-  let node: TextareaRenderable
-  onMount(() => {
-    node.focus()
-    node.gotoBufferEnd()
-    props.onReady(node)
-  })
-  return (
-    <box border={["left"]} borderStyle="heavy" borderColor={props.borderColor} paddingLeft={1} flexShrink={0}>
-      <textarea
-        ref={(value) => (node = value)}
-        initialValue={props.initial}
-        placeholder={copy.placeholder}
-        placeholderColor={props.placeholderColor}
-        height={Math.max(3, Math.min(props.rows + 1, 14, props.heightLimit))}
-        onContentChange={() => props.onChange(node)}
-        onSizeChange={() => props.onChange(node)}
-        textColor={props.textColor}
-        focusedTextColor={props.textColor}
-        backgroundColor={props.backgroundColor}
-        focusedBackgroundColor={props.backgroundColor}
-      />
-    </box>
-  )
-}
-
 function formatError(reason: unknown) {
   if (reason instanceof Error && reason.message === "empty") return copy.optimizeEmpty
   if (reason instanceof Error) {
     const first = reason.message.split("\n")[0]?.trim()
-    if (first) return first.slice(0, 160)
+    if (first) return first.slice(0, ERROR_SUMMARY_MAX_CHARS)
   }
   return copy.optimizeError
 }

@@ -28,7 +28,27 @@ export type Completion = Match & {
   edit: TextEdit
   query: string
 }
+
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })
+const MATCH_KIND_EXACT = 0
+const MATCH_KIND_FUZZY = 1
+const POSITION_START = 0
+const POSITION_BOUNDARY = 1
+const POSITION_MID_WORD = 2
+const MIN_FUZZY_SCORE = 0.25
+const DEFAULT_TIER = 2
+const HAN_SUFFIX_MIN = 3
+const HAN_SUFFIX_MAX = 8
+const MIN_AUTO_HAN_CHARS = 2
+const MIN_AUTO_PATH_LENGTH = 4
+const WORD_END = /[\p{L}\p{M}\p{N}_-]+$/u
+const WORD_START = /^[\p{L}\p{M}\p{N}_-]+/u
+const TOKEN_END = /[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+$/
+const TOKEN_START = /^[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+/
+const HAN_END = /\p{Script=Han}+$/u
+const HAN_CHAR_END = /\p{Script=Han}$/u
+const HAN_CHAR_GLOBAL = /\p{Script=Han}/gu
+const WORD_CHAR_END = /[\p{L}\p{M}\p{N}_]$/u
 
 export function prepare(entries: readonly Entry[], saved: readonly SavedPrompt[] = []) {
   return [
@@ -42,7 +62,7 @@ export function prepare(entries: readonly Entry[], saved: readonly SavedPrompt[]
       }),
     ),
   ].map((entry) => {
-    const readable = entry.saved ? extract(entry.text).join(" ") : entry.text
+    const readable = entry.saved ? extract(entry.text).join(" ") || entry.text : entry.text
     const normalized = normalize(readable)
     return { entry, readable, ...normalized, fuzzy: fuzzysort.prepare(normalized.text) }
   })
@@ -54,26 +74,16 @@ export function rank(items: ReturnType<typeof prepare>, query: string, fuzzy = t
     .flatMap((item): Match[] => {
       const exact = bestOffset(item, text)
       const found = !exact && fuzzy ? fuzzysort.single(text, item.fuzzy) : undefined
-      if (!exact && (!found || found.score < 0.25)) return []
+      if (!exact && (!found || found.score < MIN_FUZZY_SCORE)) return []
       const indexes = exact ? Array.from({ length: text.length }, (_, i) => exact.offset + i) : found!.indexes
-      const hits: Hit[] = []
-      indexes.forEach((index) => {
-        const span = item.map[index]
-        const previous = hits.at(-1)
-        if (previous && span.start <= previous.end) {
-          previous.end = Math.max(previous.end, span.end)
-          return
-        }
-        hits.push({ ...span })
-      })
-      const first = hits[0]?.start ?? 0
+      const hits = mergeHits(item.map, indexes)
       return [
         {
           entry: item.entry,
           hits,
-          kind: exact ? 0 : 1,
+          kind: exact ? MATCH_KIND_EXACT : MATCH_KIND_FUZZY,
           coverage: text.length,
-          position: exact ? exact.position : boundaryPosition(item.readable, first),
+          position: exact ? exact.position : boundaryPosition(item.readable, hits[0]?.start ?? 0),
           score: exact ? 1 : found!.score,
         },
       ]
@@ -117,11 +127,12 @@ export function complete(
 export function queries(text: string, cursor: number): Query[] {
   const start = text.lastIndexOf("\n", cursor - 1) + 1
   const line = text.slice(start, cursor)
-  const word = line.match(/[\p{L}\p{M}\p{N}_-]+$/u)?.[0] ?? ""
-  const tailWord = text.slice(cursor).match(/^[\p{L}\p{M}\p{N}_-]+/u)?.[0] ?? ""
-  const token = line.match(/[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+$/)?.[0] ?? ""
-  const tailToken = text.slice(cursor).match(/^[^\s"'`()[\]{}<>,;，。、！？；（）【】《》]+/)?.[0] ?? ""
   if (!line.trim()) return [{ text: "", start: cursor, end: cursor }]
+  const after = text.slice(cursor)
+  const word = line.match(WORD_END)?.[0] ?? ""
+  const tailWord = after.match(WORD_START)?.[0] ?? ""
+  const token = line.match(TOKEN_END)?.[0] ?? ""
+  const tailToken = after.match(TOKEN_START)?.[0] ?? ""
   const list: Query[] = []
   const seen = new Set<string>()
   const add = (query: Query) => {
@@ -136,13 +147,14 @@ export function queries(text: string, cursor: number): Query[] {
   // avoids unleashing 1-2 char noise hits (`ch`, `8`) for `src/payments/ch` or `charge.ts:8`.
   if (word && word !== token && isAutoQuery(word))
     add({ text: word, start: cursor - word.length, end: cursor + tailWord.length })
-  const hanRun = line.match(/\p{Script=Han}+$/u)?.[0] ?? ""
   // Mid-sentence Chinese has no spaces; 3..8 char trailing suffixes recover domain terms without 2-char chatter spam.
-  if (hanRun.length >= 4) {
-    const maxLen = Math.min(8, hanRun.length - 1)
-    Array.from({ length: maxLen - 2 }, (_, index) => maxLen - index).forEach((length) =>
-      add({ text: hanRun.slice(-length), start: cursor - length, end: cursor + tailWord.length }),
-    )
+  const hanChars = Array.from(line.match(HAN_END)?.[0] ?? "")
+  if (hanChars.length > HAN_SUFFIX_MIN) {
+    const maxLen = Math.min(HAN_SUFFIX_MAX, hanChars.length - 1)
+    Array.from({ length: maxLen - HAN_SUFFIX_MIN + 1 }, (_, index) => maxLen - index).forEach((count) => {
+      const suffix = hanChars.slice(-count).join("")
+      add({ text: suffix, start: cursor - suffix.length, end: cursor + tailWord.length })
+    })
   }
   const twoWords = line.match(/\S+\s+\S+$/)?.[0] ?? ""
   if (twoWords) add({ text: twoWords, start: cursor - twoWords.length, end: cursor + tailToken.length })
@@ -153,53 +165,6 @@ export function queries(text: string, cursor: number): Query[] {
 
 export function automatic(query: Query[]) {
   return query.some((item) => isAutoQuery(item.text))
-}
-
-function isAutoQuery(text: string) {
-  if (!text || /\s$/.test(text)) return false
-  if ((text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 2) return true
-  if (/[a-zA-Z]{3}/.test(text)) return true
-  return /[/.:@]/.test(text) && text.length >= 4 && /[a-zA-Z0-9]/.test(text)
-}
-
-function boundaryPosition(readable: string, first: number) {
-  if (first === 0) return 0
-  const before = readable.slice(0, first)
-  // CJK text has no spaces between words; Han-to-Han transitions are normal phrase boundaries, not mid-word cuts.
-  if (/\p{Script=Han}$/u.test(before)) return 1
-  return /[\p{L}\p{M}\p{N}_]$/u.test(before) ? 2 : 1
-}
-
-function bestOffset(item: { text: string; readable: string; map: Hit[] }, query: string) {
-  let offset = item.text.indexOf(query)
-  if (offset < 0) return
-  let best = { offset, position: boundaryPosition(item.readable, item.map[offset]?.start ?? 0) }
-  if (!query || best.position === 0) return best
-  while ((offset = item.text.indexOf(query, offset + 1)) >= 0) {
-    const position = boundaryPosition(item.readable, item.map[offset]?.start ?? 0)
-    if (position < best.position) {
-      best = { offset, position }
-      if (position === 0) break
-    }
-  }
-  return best
-}
-
-function compare(a: Match, b: Match) {
-  return (
-    a.kind - b.kind ||
-    b.coverage - a.coverage ||
-    a.position - b.position ||
-    b.score - a.score ||
-    Number(b.entry.saved) - Number(a.entry.saved) ||
-    b.entry.time - a.entry.time ||
-    (a.entry.tier ?? 2) - (b.entry.tier ?? 2) ||
-    a.entry.id.localeCompare(b.entry.id)
-  )
-}
-
-function compareCompletion(a: Completion, b: Completion) {
-  return compare(a, b) || a.edit.text.length - b.edit.text.length
 }
 
 export function displayHits(item: Completion): Hit[] {
@@ -215,20 +180,84 @@ export function displayHits(item: Completion): Hit[] {
   return [{ start: original.map[start].start, end: original.map[start + query.length - 1].end }]
 }
 
+function isAutoQuery(text: string) {
+  if (!text || /\s$/.test(text)) return false
+  if ((text.match(HAN_CHAR_GLOBAL)?.length ?? 0) >= MIN_AUTO_HAN_CHARS) return true
+  if (/[a-zA-Z]{3}/.test(text)) return true
+  return /[/.:@]/.test(text) && text.length >= MIN_AUTO_PATH_LENGTH && /[a-zA-Z0-9]/.test(text)
+}
+
+function boundaryPosition(readable: string, first: number) {
+  if (first === 0) return POSITION_START
+  const before = readable.slice(0, first)
+  // CJK text has no spaces between words; Han-to-Han transitions are normal phrase boundaries, not mid-word cuts.
+  if (HAN_CHAR_END.test(before)) return POSITION_BOUNDARY
+  return WORD_CHAR_END.test(before) ? POSITION_MID_WORD : POSITION_BOUNDARY
+}
+
+function bestOffset(item: { text: string; readable: string; map: Hit[] }, query: string) {
+  let offset = item.text.indexOf(query)
+  if (offset < 0) return
+  let best = { offset, position: boundaryPosition(item.readable, item.map[offset]?.start ?? 0) }
+  if (!query || best.position === POSITION_START) return best
+  while ((offset = item.text.indexOf(query, offset + 1)) >= 0) {
+    const position = boundaryPosition(item.readable, item.map[offset]?.start ?? 0)
+    if (position < best.position) {
+      best = { offset, position }
+      if (position === POSITION_START) break
+    }
+  }
+  return best
+}
+
+function mergeHits(map: readonly Hit[], indexes: readonly number[]) {
+  const hits: Hit[] = []
+  indexes.forEach((index) => {
+    const span = map[index]
+    const previous = hits.at(-1)
+    if (previous && span.start <= previous.end) {
+      previous.end = Math.max(previous.end, span.end)
+      return
+    }
+    hits.push({ ...span })
+  })
+  return hits
+}
+
+function compare(a: Match, b: Match) {
+  return (
+    a.kind - b.kind ||
+    b.coverage - a.coverage ||
+    a.position - b.position ||
+    b.score - a.score ||
+    Number(b.entry.saved) - Number(a.entry.saved) ||
+    b.entry.time - a.entry.time ||
+    (a.entry.tier ?? DEFAULT_TIER) - (b.entry.tier ?? DEFAULT_TIER) ||
+    a.entry.id.localeCompare(b.entry.id)
+  )
+}
+
+function compareCompletion(a: Completion, b: Completion) {
+  return compare(a, b) || a.edit.text.length - b.edit.text.length
+}
+
 function normalize(value: string) {
   const map: Hit[] = []
   let text = ""
+  const append = (char: string, start: number, end: number) => {
+    if (char === " " && text.endsWith(" ")) {
+      map.at(-1)!.end = end
+      return
+    }
+    text += char
+    map.push({ start, end })
+  }
   Array.from(graphemes.segment(value)).forEach((part) => {
     const normalized = part.segment.normalize("NFKC").toLowerCase().replace(/\s+/g, " ")
-    Array.from({ length: normalized.length }, (_, index) => {
-      const char = normalized[index]
-      if (char === " " && text.endsWith(" ")) {
-        map.at(-1)!.end = part.index + part.segment.length
-        return
-      }
-      text += char
-      map.push({ start: part.index, end: part.index + part.segment.length })
-    })
+    const end = part.index + part.segment.length
+    if (normalized.length === 1) return append(normalized, part.index, end)
+    // Align map entries 1:1 with UTF-16 code units in `text` (astral chars like `𠮷` occupy 2 units).
+    Array.from({ length: normalized.length }, (_, index) => append(normalized[index], part.index, end))
   })
   return { text, map }
 }

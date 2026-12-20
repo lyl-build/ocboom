@@ -508,6 +508,7 @@ async function main() {
       retry: true,
       cancellation: true,
       revert: true,
+      liveStore: true,
     })
     console.log("Official host: partial history, retry, cancellation and committed revert passed.")
     return
@@ -1155,7 +1156,10 @@ async function main() {
     await command("selectAll")
     child.write("\x7f")
     child.write("rev")
-    await sleep(3500)
+    // Closing Prompt library when no popup was open must not arm a 3s cooldown: auto-complete opens immediately.
+    assert.match((await capture("direct-package-suggestions-auto")).frame, /↑↓ select/)
+    child.write("\x1b[24~")
+    await sleep(200)
     child.write("\x1b[24~")
     assert.match((await capture("direct-package-suggestions")).frame, /↑↓ select/)
     child.write("\x1b[B")
@@ -1437,6 +1441,7 @@ async function main() {
     retry: true,
     cancellation: true,
     revert: true,
+    liveStore: true,
   })
   for (const [query, expected] of [
     ["Earlytable", "Earlytable: add a regression test."],
