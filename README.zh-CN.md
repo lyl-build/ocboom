@@ -233,7 +233,7 @@ cd packages/ocboom
 bun run build
 ```
 
-也可以用 `npm pack @ocboom/opencode` 生成 `ocboom-opencode-0.4.1.tgz`，插件内容相同，解压后跳过构建。
+也可以用 `npm pack @ocboom/opencode` 生成 `ocboom-opencode-0.5.0.tgz`，插件内容相同，解压后跳过构建。
 
 在插件目录（`packages/ocboom`、`node_modules/@ocboom/opencode` 或解压后的 `package`）生成配置：
 

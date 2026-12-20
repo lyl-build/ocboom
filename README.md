@@ -233,7 +233,7 @@ cd packages/ocboom
 bun run build
 ```
 
-Run `npm pack @ocboom/opencode` instead to get `ocboom-opencode-0.4.1.tgz` with the same plugin—extract it and skip the build.
+Run `npm pack @ocboom/opencode` instead to get `ocboom-opencode-0.5.0.tgz` with the same plugin—extract it and skip the build.
 
 From the plugin directory (`packages/ocboom`, `node_modules/@ocboom/opencode`, or the extracted `package`), generate its configuration:
 

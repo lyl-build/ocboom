@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/lockup-dark.svg">
-    <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/lockup-light.svg" width="720" alt="ocboom — Lazy typing. Lethal prompts. Chat autocomplete, prompt library &amp; boom rewrites for OpenCode.">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/lockup-dark.svg">
+    <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/lockup-light.svg" width="720" alt="ocboom — Lazy typing. Lethal prompts. Chat autocomplete, prompt library &amp; boom rewrites for OpenCode.">
   </picture>
 </p>
 
@@ -10,12 +10,12 @@
   <a href="https://www.npmjs.com/package/@ocboom/opencode"><img src="https://img.shields.io/npm/dm/@ocboom/opencode?style=flat-square&label=downloads&labelColor=141923&color=334155" alt="npm downloads"></a>
   <a href="https://github.com/lyl-build/ocboom/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/lyl-build/ocboom/check.yml?branch=main&style=flat-square&label=check&labelColor=141923" alt="Check"></a>
   <img src="https://img.shields.io/badge/OpenCode-%E2%89%A5%202.3-2563EB?style=flat-square&labelColor=141923" alt="OpenCode 2.3 or later">
-  <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=141923" alt="MIT license"></a>
+  <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=141923" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/README.zh-CN.md">简体中文</a> &nbsp;|&nbsp;
-  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#keys">Keys</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.md">Usage</a>
+  <b>English</b> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/README.zh-CN.md">简体中文</a> &nbsp;|&nbsp;
+  <a href="#one-word-boom-four-prompting-styles"><code>boom</code> styles</a> · <a href="#see-it-in-opencode">Demo</a> · <a href="#features">Features</a> · <a href="#keys">Keys</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/docs/usage.md">Usage</a>
 </p>
 
 **ocboom** is an OpenCode TUI plugin for the parts of prompting you'd rather not type twice. Pull inline paths, symbols, code lines, tables, or saved prompts into your draft with a few keystrokes—or append `boom` to turn a rough draft into four distinct prompting styles using your active model. Nothing is auto-selected or auto-sent; `Enter` still sends.
@@ -36,22 +36,22 @@ Write the messy version first, append `boom` after a space or newline, and pick 
   <thead>
     <tr>
       <th align="center" valign="top" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-clarify.png" width="108" alt="Clarify &amp; structure avatar"><br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-clarify.png" width="108" alt="Clarify &amp; structure avatar"><br>
         ✨ Clarify &amp; structure<br>
         <sub><code>ocboom</code></sub>
       </th>
       <th align="center" valign="top" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-deeper.png" width="108" alt="Deeper, not bigger avatar"><br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-deeper.png" width="108" alt="Deeper, not bigger avatar"><br>
         🔬 Deeper, not bigger<br>
         <sub>Inspired by <a href="https://x.com/felixrieseberg"><code>@felixrieseberg</code></a></sub>
       </th>
       <th align="center" valign="top" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-delusional.png" width="108" alt="A little delusional avatar"><br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-delusional.png" width="108" alt="A little delusional avatar"><br>
         🚀 A little delusional<br>
         <sub>Inspired by <a href="https://x.com/poteto"><code>@poteto</code></a></sub>
       </th>
       <th align="center" valign="top" width="25%">
-        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="108" alt="Swarm it! Zerg it! avatar"><br>
+        <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-swarm.png" width="108" alt="Swarm it! Zerg it! avatar"><br>
         🤬 Swarm it! Zerg it!<br>
         <sub>Inspired by <a href="https://x.com/xQc"><code>@xQc</code></a> <em>(for fun)</em></sub>
       </th>
@@ -99,7 +99,7 @@ desync, fix rendering and netcode without breaking hitreg boom
   <tbody>
     <tr>
       <td valign="top" width="50%">
-        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-clarify.png" width="24" align="absmiddle" alt=""> <b>01 · ✨ Clarify &amp; structure</b> <sub><code>ocboom</code></sub></p>
+        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-clarify.png" width="24" align="absmiddle" alt=""> <b>01 · ✨ Clarify &amp; structure</b> <sub><code>ocboom</code></sub></p>
         <p>Fix two issues in the browser flight simulator without regressing missile hit detection:</p>
         <ul>
           <li><strong>Rendering performance:</strong> Frame rate drops to ~12 fps when ~30 planes are dogfighting. Identify and resolve the render-loop bottleneck.</li>
@@ -108,7 +108,7 @@ desync, fix rendering and netcode without breaking hitreg boom
         </ul>
       </td>
       <td valign="top" width="50%">
-        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-deeper.png" width="24" align="absmiddle" alt=""> <b>02 · 🔬 Deeper, not bigger</b> <sub><code>@felixrieseberg</code></sub></p>
+        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-deeper.png" width="24" align="absmiddle" alt=""> <b>02 · 🔬 Deeper, not bigger</b> <sub><code>@felixrieseberg</code></sub></p>
         <p>Diagnose and fix the 12 fps 30-plane lag and missile desync without breaking hit detection—grounded in primary sources:</p>
         <ol>
           <li><strong>Read the real code first.</strong> Inspect the render loop, mesh lifecycle, WebSocket tick sync, hit-detection code, and <code>package.json</code>. If a local match cannot run, state what is missing instead of guessing.</li>
@@ -120,13 +120,13 @@ desync, fix rendering and netcode without breaking hitreg boom
     </tr>
     <tr>
       <td valign="top" width="50%">
-        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-delusional.png" width="24" align="absmiddle" alt=""> <b>03 · 🚀 A little delusional</b> <sub><code>@poteto</code></sub></p>
+        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-delusional.png" width="24" align="absmiddle" alt=""> <b>03 · 🚀 A little delusional</b> <sub><code>@poteto</code></sub></p>
         <p>Push this browser flight sim from 12 fps at 30 planes to 500 planes dogfighting in one tab at a locked 60 fps, with deterministic, zero-desync missile hitreg.</p>
         <p>Delete every per-plane draw call and every per-frame heap allocation in the hot loop; move rendering to GPU instancing and reconcile missile paths against authoritative ticks so lag never invents phantom hits or misses.</p>
         <p>Prove it: run a 500-bot dogfight stress benchmark showing frame times under 16 ms with zero GC stalls, plus property tests verifying identical missile hit detection across jittered client latencies.</p>
       </td>
       <td valign="top" width="50%">
-        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/brand/avatar-swarm.png" width="24" align="absmiddle" alt=""> <b>04 · 🤬 Swarm it! Zerg it!</b> <sub><code>@xQc</code></sub></p>
+        <p><img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/brand/avatar-swarm.png" width="24" align="absmiddle" alt=""> <b>04 · 🤬 Swarm it! Zerg it!</b> <sub><code>@xQc</code></sub></p>
         <p>30 planes dogfighting and it's 12 fps? Missiles aren't even syncing? That's literally unplayable. Stop thinking and start doing, man—my job is to write a slop prompt, your job is to execute. Don't worry about the tokens—don't just swarm it, ZERG it. Open up a bunch of subagents and start macrotasking this hard: zerg the rendering lag, zerg the netcode desync, and do NOT break missile hit detection.</p>
         <p>If whatever's in there right now is janky trash, rip it out and rebuild it clean. Actually boot it up with 30 planes and test it live before you say a word—no “theoretically fixed” slop. Everybody mega cook, make no mistakes, and get back to work before I get really mad.</p>
       </td>
@@ -144,8 +144,8 @@ Every rewrite opens in a preview dialog—never auto-sent—where you can switch
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/optimize-en-framed.png">
-    <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/demo-en.png" width="790" alt="ocboom demo in OpenCode: triggering the four-mode boom rewrite menu, switching and previewing a rewrite in the modal dialog, completing file:line paths from the conversation, and inserting a saved prompt.">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/optimize-en-framed.png">
+    <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/demo-en.png" width="790" alt="ocboom demo in OpenCode: triggering the four-mode boom rewrite menu, switching and previewing a rewrite in the modal dialog, completing file:line paths from the conversation, and inserting a saved prompt.">
   </picture>
 </p>
 
@@ -163,7 +163,7 @@ After installing and restarting OpenCode, try either flow right away:
 Append `boom` after whitespace—or trigger any mode from Command palette → **ocboom**—to inspect rewrites before replacing your draft. On terminals with Kitty or Sixel pixel graphics (such as Kitty, Ghostty, WezTerm, or Foot), each mode renders its inline portrait right beside the picker and preview header; press <kbd>Tab</kbd> in the top bar to switch styles on the same draft without re-running cached modes.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/optimize-preview-en-framed.png" width="790" alt="ocboom rewrite preview dialog with top mode tab bar, cached Delusional dot, inline @xQc portrait, and spoken-rant swarm rewrite"><br>
+  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/optimize-preview-en-framed.png" width="790" alt="ocboom rewrite preview dialog with top mode tab bar, cached Delusional dot, inline @xQc portrait, and spoken-rant swarm rewrite"><br>
   <sub>Preview dialog: top mode tabs with cached indicator (<code>·</code>), active mode banner, inline portrait, and <code>R</code> to regenerate.</sub>
 </p>
 
@@ -172,7 +172,7 @@ Append `boom` after whitespace—or trigger any mode from Command palette → **
 Skip scrolling back to highlight `src/images/streamDish.ts:42` during a debug slog (like shipping a MenuGen-style OCR + Stripe app). Inline `` `code` `` spans, long code-block lines, and Markdown table cells are indexed as crisp atomic candidates—so `src/images/st` or `parseMenu.` completes cleanly without dragging the rest of the sentence along. Works across every page of the current session, handles space-free mid-sentence Chinese, and chains consecutive completions with no post-insert cooldown.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/conversation-en-framed.png" width="790" alt="ocboom completing file:line locations directly from an assistant MenuGen bottleneck table">
+  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/conversation-en-framed.png" width="790" alt="ocboom completing file:line locations directly from an assistant MenuGen bottleneck table">
 </p>
 
 ### ⭐ Save recurring prompts, reuse them by typing
@@ -180,7 +180,7 @@ Skip scrolling back to highlight `src/images/streamDish.ts:42` during a debug sl
 Keep the instructions you reuse on every build—like a Karpathy-style `autoresearch` benchmark loop, headless smoke tests, or a pre-ship checklist—in your local library without maintaining titles, tags, or folders. Type a few characters later to insert the full text, or press <kbd>Ctrl</kbd>+<kbd>S</kbd> on any selected suggestion to save it straight into the library.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.4.1/docs/library-en-framed.png" width="790" alt="ocboom suggesting saved autoresearch and pre-ship verification prompts with folded previews">
+  <img src="https://raw.githubusercontent.com/lyl-build/ocboom/v0.5.0/docs/library-en-framed.png" width="790" alt="ocboom suggesting saved autoresearch and pre-ship verification prompts with folded previews">
 </p>
 
 ---
@@ -213,7 +213,7 @@ The menu shows up to eight rows, with up to three preview rows per match. Conver
 | OpenTUI | 0.8.4 or later |
 | Tested on | Windows x64 (Windows Terminal) and Ubuntu 24.04 x64 (X11) |
 
-macOS is expected to work but has not been validated. See [VALIDATION.md](https://github.com/lyl-build/ocboom/blob/v0.4.1/VALIDATION.md) for test coverage and known limitations.
+macOS is expected to work but has not been validated. See [VALIDATION.md](https://github.com/lyl-build/ocboom/blob/v0.5.0/VALIDATION.md) for test coverage and known limitations.
 
 <details>
 <summary><b>Update or uninstall</b></summary>
@@ -233,7 +233,7 @@ cd packages/ocboom
 bun run build
 ```
 
-Run `npm pack @ocboom/opencode` instead to get `ocboom-opencode-0.4.1.tgz` with the same plugin—extract it and skip the build.
+Run `npm pack @ocboom/opencode` instead to get `ocboom-opencode-0.5.0.tgz` with the same plugin—extract it and skip the build.
 
 From the plugin directory (`packages/ocboom`, `node_modules/@ocboom/opencode`, or the extracted `package`), generate its configuration:
 
@@ -248,6 +248,6 @@ Add the file URL to `plugins` in your OpenCode configuration environment's `cli.
 ---
 
 <p align="center">
-  <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/usage.md">Usage details</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/CHANGELOG.md">Changelog</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/CONTRIBUTING.md">Contributing</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/VALIDATION.md">Tests and limitations</a><br>
-  <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/docs/brand/README.md">Brand assets</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/LICENSE">MIT License</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.4.1/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+  <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/docs/usage.md">Usage details</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/CHANGELOG.md">Changelog</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/CONTRIBUTING.md">Contributing</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/VALIDATION.md">Tests and limitations</a><br>
+  <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/docs/brand/README.md">Brand assets</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/LICENSE">MIT License</a> · <a href="https://github.com/lyl-build/ocboom/blob/v0.5.0/THIRD_PARTY_NOTICES.md">Third-party notices</a>
 </p>
