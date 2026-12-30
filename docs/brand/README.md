@@ -5,7 +5,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="lockup-dark.svg">
-    <img src="lockup-light.svg" width="720" alt="ocboom — Lazy typing. Lethal prompts. Chat autocomplete, prompt library &amp; boom rewrites for OpenCode.">
+    <img src="lockup-light.svg" width="560" alt="ocboom — Lazy typing. Lethal prompts.">
   </picture>
 </p>
 
@@ -87,12 +87,14 @@ Upload [`social.png`](social.png) under the repository's **Settings → Social p
 
 ## Choose an asset
 
-“Light” assets are for light backgrounds; “dark” assets are for dark backgrounds. SVGs are transparent except the full-bleed `avatar` and `social` card. All lettering is outlined, so no font installation is required. The lockup SVGs include a subtle blinking cursor right after `boom`, gated by `prefers-reduced-motion: no-preference`.
+“Light” assets are for light backgrounds; “dark” assets are for dark backgrounds. SVGs are transparent except the full-bleed `avatar` and `social` card. All lettering is outlined, so no font installation is required.
 
 | Use | Files |
 | --- | --- |
 | English README lockup | [Light](lockup-light.svg) · [Dark](lockup-dark.svg) |
 | Simplified Chinese README lockup (`少打字，写好词。`) | [Light](lockup-zh-light.svg) · [Dark](lockup-zh-dark.svg) |
+| Persona Bento cards (EN), 692 × 304 (2× Retina) PNG | [Clarify light](card-clarify-light.png) / [dark](card-clarify-dark.png) · [Deeper light](card-deeper-light.png) / [dark](card-deeper-dark.png) · [Delusional light](card-delusional-light.png) / [dark](card-delusional-dark.png) · [Swarm light](card-swarm-light.png) / [dark](card-swarm-dark.png) |
+| Persona Bento cards (ZH), 692 × 304 (2× Retina) PNG | [Clarify light](card-clarify-zh-light.png) / [dark](card-clarify-zh-dark.png) · [Deeper light](card-deeper-zh-light.png) / [dark](card-deeper-zh-dark.png) · [Delusional light](card-delusional-zh-light.png) / [dark](card-delusional-zh-dark.png) · [Swarm light](card-swarm-zh-light.png) / [dark](card-swarm-zh-dark.png) |
 | Persona circular avatars, 256 × 256 transparent PNG | [Clarify](avatar-clarify.png) · [Deeper](avatar-deeper.png) · [Delusional](avatar-delusional.png) · [Swarm](avatar-swarm.png) |
 | Wordmark | [Light](wordmark-light.svg) · [Dark](wordmark-dark.svg) · [Black](wordmark-mono-black.svg) · [White](wordmark-mono-white.svg) |
 | Icon | [Light](icon-light.svg) · [Dark](icon-dark.svg) · [Black](icon-mono-black.svg) · [White](icon-mono-white.svg) |
@@ -150,7 +152,7 @@ Assets use the project's [MIT license](../../LICENSE). Font outlines are used un
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="lockup-zh-dark.svg">
-    <img src="lockup-zh-light.svg" width="720" alt="ocboom — 少打字，写好词。OpenCode 终端对话补全、提示词库与 boom 草稿重写。">
+    <img src="lockup-zh-light.svg" width="560" alt="ocboom — 少打字，写好词。">
   </picture>
 </p>
 

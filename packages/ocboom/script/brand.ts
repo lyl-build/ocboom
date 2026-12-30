@@ -18,8 +18,11 @@ const palette = {
   light: {
     bg: "#F6F5F1",
     surface: "#ECEAE2",
+    cardTop: "#FAF9F5",
+    cardBottom: "#F1EFE7",
     border: "#D5D1C5",
     ink: "#0E1116",
+    body: "#434A58",
     muted: "#525866",
     attr: "#2D3340",
     accent: "#B83B0A",
@@ -29,8 +32,11 @@ const palette = {
   dark: {
     bg: "#0B0E14",
     surface: "#141923",
+    cardTop: "#161D2B",
+    cardBottom: "#111622",
     border: "#263042",
     ink: "#F6F5F1",
+    body: "#A2AEBF",
     muted: "#94A0B4",
     attr: "#C6D0E2",
     accent: "#F5A524",
@@ -72,6 +78,11 @@ const PERSONAS = [
     label: "Clarify & structure",
     detail: "Clean draft, exact scope",
     handle: "ocboom",
+    zhHandle: "ocboom",
+    lines: {
+      en: ["Strip noise into a clear", "prompt, keeping exact scope"],
+      zh: ["理清零散草稿的结构与约束", "忠实去噪，不扩范围不脑补"],
+    },
   },
   {
     key: "deeper",
@@ -81,6 +92,11 @@ const PERSONAS = [
     label: "Deeper, not bigger",
     detail: "Primary sources & checks",
     handle: "@felixrieseberg",
+    zhHandle: "@felixrieseberg",
+    lines: {
+      en: ["Demand primary code, local", "traces & independent proof"],
+      zh: ["先读真实源码、跑本地基线", "拒绝空谈，拿独立证据验收"],
+    },
   },
   {
     key: "delusional",
@@ -90,6 +106,11 @@ const PERSONAS = [
     label: "A little delusional",
     detail: "100x leaps & hard proof",
     handle: "@poteto",
+    zhHandle: "土豆姐 @poteto",
+    lines: {
+      en: ["Skip timid patches for 100x", "leaps & uncheatable checks"],
+      zh: ["跳出小修小补，追求百倍跃迁", "删繁就简，用硬核压测交差"],
+    },
   },
   {
     key: "swarm",
@@ -99,6 +120,11 @@ const PERSONAS = [
     label: "Swarm it! Zerg it!",
     detail: "10x swarms & no mistakes",
     handle: "@xQc",
+    zhHandle: "@xQc · 整活",
+    lines: {
+      en: ["Skip questions, unleash", "agent swarms & test live"],
+      zh: ["禁反问不废话，拉满虫群猛干", "真机跑通再汇报，绝不出错"],
+    },
   },
 ] as const
 
@@ -119,7 +145,7 @@ const personaRaw = new Map(
   ),
 )
 
-// Render crisp circular transparent avatars: 256px for README cards, 128px for social.svg/png, and compact 96px for TUI.
+// Render crisp circular transparent avatars: 256px for brand cards, 168px for 2x Bento cards, 128px for social, and compact 88px for TUI.
 const circularAvatars = new Map(
   PERSONAS.map((persona) => {
     const circleSvg = circularAvatarSvg(personaRaw.get(persona.key)!, persona.ring)
@@ -127,6 +153,7 @@ const circularAvatars = new Map(
       persona.key,
       {
         large: png(circleSvg, 256),
+        card: Buffer.from(png(circleSvg, 168)).toString("base64"),
         embed: Buffer.from(png(circleSvg, 128)).toString("base64"),
         tui: compactAvatar(png(circleSvg, TUI_AVATAR_SIZE)),
       },
@@ -145,10 +172,10 @@ const files = [
   }),
   svg("wordmark-mono-black", ...wordmarkSize(), "ocboom", wordmark("#000000")),
   svg("wordmark-mono-white", ...wordmarkSize(), "ocboom", wordmark("#FFFFFF")),
-  svg("lockup-light", 720, 178, TITLE_EN, lockup(palette.light, tile.light, "en")),
-  svg("lockup-dark", 720, 178, TITLE_EN, lockup(palette.dark, tile.dark, "en", tile.edge)),
-  svg("lockup-zh-light", 720, 178, TITLE_ZH, lockup(palette.light, tile.light, "zh")),
-  svg("lockup-zh-dark", 720, 178, TITLE_ZH, lockup(palette.dark, tile.dark, "zh", tile.edge)),
+  svg("lockup-light", 560, 116, TITLE_EN, lockup(palette.light, tile.light, "en")),
+  svg("lockup-dark", 560, 116, TITLE_EN, lockup(palette.dark, tile.dark, "en", tile.edge)),
+  svg("lockup-zh-light", 560, 116, TITLE_ZH, lockup(palette.light, tile.light, "zh")),
+  svg("lockup-zh-dark", 560, 116, TITLE_ZH, lockup(palette.dark, tile.dark, "zh", tile.edge)),
   svg("social", 1280, 640, TITLE_EN, social()),
   svg(
     "avatar",
@@ -158,6 +185,22 @@ const files = [
     `<rect width="512" height="512" fill="${tile.light}"/><g transform="scale(8)">${glyph()}</g>`,
   ),
 ]
+
+const bentoCards = (["en", "zh"] as const).flatMap((lang) =>
+  (["light", "dark"] as const).flatMap((theme) =>
+    PERSONAS.map((persona) => {
+      const suffix = lang === "zh" ? `-zh-${theme}` : `-${theme}`
+      const cardSvg = svg(
+        `card-${persona.key}${suffix}`,
+        346,
+        152,
+        `${persona.label} — ${persona.lines[lang].join(" ")}`,
+        bentoCard(persona, theme, lang),
+      )
+      return [`${cardSvg.name}.png`, png(cardSvg.svg, 692)] as const
+    }),
+  ),
+)
 
 const outputs = [
   ...files.map((file) => [`${file.name}.svg`, new TextEncoder().encode(file.svg)] as const),
@@ -170,6 +213,7 @@ const outputs = [
     ([name, width]) => [`${name}.png`, png(files.find((file) => file.name === name)!.svg, width as number)] as const,
   ),
   ...PERSONAS.map((persona) => [`avatar-${persona.key}.png`, circularAvatars.get(persona.key)!.large] as const),
+  ...bentoCards,
 ]
 
 const check = process.argv.includes("--check")
@@ -306,115 +350,98 @@ function wordmarkSize() {
   return [Math.ceil(fonts.latinBold.getAdvanceWidth("ocboom", 64)), Math.ceil(-box.y1 + 10)] as const
 }
 
-function blinkStyle() {
-  return (
-    "<style>" +
-    "@media (prefers-reduced-motion: no-preference) {" +
-    " .ocboom-cursor { animation: ocboom-blink 1.15s steps(1, end) infinite; }" +
-    " @keyframes ocboom-blink { 0%, 54% { opacity: 1; } 55%, 100% { opacity: 0.16; } }" +
-    "}" +
-    "</style>"
-  )
-}
-
 function wordmark(ink: string, x = 0, baseline = wordmarkSize()[1] - 4, size = 64) {
   return textBold("ocboom", x, baseline, size, ink)
 }
 
 function lockup(p: (typeof palette)["light"], fill: string, lang: "en" | "zh", edge?: string) {
-  const pillText = "OpenCode TUI"
-  const pillWidth = Math.ceil(measureBold(pillText, 12) + 24)
-  const pillX = 704 - pillWidth
-
   const taglineParts =
     lang === "zh"
       ? (["少打字，", "写好词。"] as const)
       : (["Lazy typing. ", "Lethal prompts."] as const)
-  const taglineSize = lang === "zh" ? 22.5 : 22
-  const firstTagW = measureBold(taglineParts[0], taglineSize)
-  const descriptor = lang === "zh" ? DESCRIPTOR_ZH : DESCRIPTOR_EN
-  const isDark = p === palette.dark
-  const chipBgTop = isDark ? "#171E2C" : "#F1EFE8"
-  const chipBgBottom = isDark ? "#111622" : "#E7E4DA"
-  const chipEdgeTop = isDark ? "#34425C" : "#C9C4B6"
-  const chipEdgeBottom = isDark ? "#1E2738" : "#D8D4C8"
-  const modeDots = [p.modes.clarify, p.modes.deeper, p.modes.delusional, p.modes.swarm] as const
-
-  const defs =
-    `<defs>` +
-    `<linearGradient id="chip-bg" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0%" stop-color="${chipBgTop}"/>` +
-    `<stop offset="100%" stop-color="${chipBgBottom}"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="chip-edge" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0%" stop-color="${chipEdgeTop}"/>` +
-    `<stop offset="100%" stop-color="${chipEdgeBottom}"/>` +
-    `</linearGradient>` +
-    `</defs>`
-
-  const chips =
-    lang === "zh"
-      ? [
-          { dots: [p.chat], key: "2–3字", label: "补全当前对话", boom: false },
-          { dots: [p.accent], key: "Ctrl+S", label: "收藏常用提示词", boom: false },
-          { dots: modeDots, key: "boom", label: "4种风格", boom: true },
-        ]
-      : [
-          { dots: [p.chat], key: "3 chars", label: "Chat autocomplete", boom: false },
-          { dots: [p.accent], key: "Ctrl+S", label: "Save & reuse", boom: false },
-          { dots: modeDots, key: "boom", label: "4 styles", boom: true },
-        ]
-
-  const stripY = 128
-  const stripH = 38
-  const gap = 12
-  const chipW = (688 - gap * 2) / 3
-  const chipSvg = chips
-    .map((chip, index) => {
-      const x = round(16 + index * (chipW + gap))
-      const dotR = chip.dots.length > 1 ? 2.5 : 3.5
-      const dotStep = 7.4
-      const dotsW = chip.dots.length > 1 ? (chip.dots.length - 1) * dotStep + dotR * 2 : dotR * 2
-      const dotGap = chip.dots.length > 1 ? 8 : 7
-      const keyW = measureBold(chip.key, 12.2)
-      const cursorGap = chip.boom ? 2.2 : 0
-      const cursorW = chip.boom ? 5.6 : 0
-      const labelGap = 8
-      const labelW = measureRegular(chip.label, 12.2)
-      const contentW = dotsW + dotGap + keyW + cursorGap + cursorW + labelGap + labelW
-      const startX = x + (chipW - contentW) / 2
-      const keyX = startX + dotsW + dotGap
-      const cursorX = keyX + keyW + cursorGap
-      const labelX = cursorX + cursorW + labelGap
-      const dotsSvg = chip.dots
-        .map(
-          (dot, dotIndex) =>
-            `<circle cx="${round(startX + dotR + dotIndex * dotStep)}" cy="${stripY + stripH / 2}" r="${dotR}" fill="${dot}"/>`,
-        )
-        .join("")
-      return (
-        `<rect x="${x}" y="${stripY}" width="${round(chipW)}" height="${stripH}" rx="10" fill="url(#chip-bg)" stroke="url(#chip-edge)"/>` +
-        dotsSvg +
-        textBold(chip.key, keyX, stripY + 23.2, 12.2, chip.boom ? p.accent : p.ink) +
-        (chip.boom
-          ? `<rect class="ocboom-cursor" x="${round(cursorX)}" y="${stripY + 12}" width="${cursorW}" height="14" rx="1.4" fill="${p.accent}"/>`
-          : "") +
-        textRegular(chip.label, labelX, stripY + 23.2, 12.2, p.muted)
-      )
-    })
-    .join("")
+  const taglineSize = lang === "zh" ? 21.5 : 20.5
+  const commaKern = lang === "zh" ? -4.5 : 0
+  const firstTagW = measureBold(taglineParts[0], taglineSize) + commaKern
+  const secondTagW = measureBold(taglineParts[1], taglineSize)
+  const wordW = measureBold("ocboom", 50)
+  const iconBox = 86
+  const gap = 22
+  const blockW = iconBox + gap + Math.max(wordW, firstTagW + secondTagW)
+  const startX = round((560 - blockW) / 2)
+  const textX = round(startX + iconBox + gap)
 
   return (
-    blinkStyle() +
-    defs +
-    `<g transform="translate(16 12) scale(1.5625)">${icon(fill, edge)}</g>` +
-    wordmark(p.ink, 138, 54, 54) +
-    `<rect x="${pillX}" y="18" width="${pillWidth}" height="28" rx="14" fill="url(#chip-bg)" stroke="url(#chip-edge)"/>` +
-    textBold(pillText, pillX + 12, 36, 12, p.muted) +
-    textBold(taglineParts[0], 140, 87, taglineSize, p.ink) +
-    textBold(taglineParts[1], 140 + firstTagW, 87, taglineSize, p.accent) +
-    textRegular(descriptor, 140, 111, lang === "zh" ? 13 : 13.2, p.muted) +
-    chipSvg
+    `<g transform="translate(${startX} 15) scale(${round(iconBox / 64)})">${icon(fill, edge)}</g>` +
+    wordmark(p.ink, textX, 58, 50) +
+    textBold(taglineParts[0], textX + 1, 93, taglineSize, p.ink) +
+    textBold(taglineParts[1], round(textX + 1 + firstTagW), 93, taglineSize, p.accent)
+  )
+}
+
+function bentoCard(persona: (typeof PERSONAS)[number], theme: "light" | "dark", lang: "en" | "zh") {
+  const p = palette[theme]
+  const isDark = theme === "dark"
+  const x = 5
+  const y = 5
+  const w = 336
+  const h = 142
+  const modeTone = p.modes[persona.key]
+  const edgeTop = isDark ? persona.ring.mid : modeTone
+  const edgeMid = isDark ? ui.cardBorderTop : "#DCD8CC"
+  const edgeBottom = isDark ? ui.cardBorderBottom : "#D0CBBF"
+  const eyebrow = lang === "zh" ? persona.zhHandle : persona.handle
+  const indexW = measureBold(persona.index, 11)
+  const dotGap = measureRegular(" · ", 11)
+  const titleW = measureBold(persona.label, 15)
+  const bodySize = lang === "zh" ? 12.2 : 11.6
+  const [line1, line2] = persona.lines[lang]
+  assert.ok(titleW <= 202, `Bento title overflow: ${persona.label} (${titleW}px)`)
+  assert.ok(measureRegular(line1, bodySize) <= 202, `Bento line 1 overflow: ${line1}`)
+  assert.ok(measureRegular(line2, bodySize) <= 202, `Bento line 2 overflow: ${line2}`)
+
+  const shadow = isDark
+    ? `<rect x="${x}" y="${y + 2}" width="${w}" height="${h}" rx="18" fill="#000000" fill-opacity="0.24"/>`
+    : `<rect x="${x}" y="${y + 2}" width="${w}" height="${h}" rx="18" fill="#0E1116" fill-opacity="0.04"/>` +
+      `<rect x="${x}" y="${y + 1}" width="${w}" height="${h}" rx="18" fill="#0E1116" fill-opacity="0.02"/>`
+
+  return (
+    `<defs>` +
+    `<clipPath id="clip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18"/></clipPath>` +
+    `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${p.cardTop}"/>` +
+    `<stop offset="100%" stop-color="${p.cardBottom}"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${edgeTop}" stop-opacity="${isDark ? 0.42 : 0.24}"/>` +
+    `<stop offset="32%" stop-color="${edgeMid}" stop-opacity="0.9"/>` +
+    `<stop offset="100%" stop-color="${edgeBottom}" stop-opacity="0.95"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">` +
+    `<stop offset="0%" stop-color="${edgeTop}" stop-opacity="0"/>` +
+    `<stop offset="24%" stop-color="${edgeTop}" stop-opacity="${isDark ? 0.72 : 0.36}"/>` +
+    `<stop offset="50%" stop-color="${isDark ? persona.ring.hi : edgeTop}" stop-opacity="${isDark ? 0.96 : 0.62}"/>` +
+    `<stop offset="76%" stop-color="${edgeTop}" stop-opacity="${isDark ? 0.72 : 0.36}"/>` +
+    `<stop offset="100%" stop-color="${edgeTop}" stop-opacity="0"/>` +
+    `</linearGradient>` +
+    `<radialGradient id="glow" cx="18%" cy="10%" r="65%">` +
+    `<stop offset="0%" stop-color="${edgeTop}" stop-opacity="${isDark ? 0.12 : 0.05}"/>` +
+    `<stop offset="65%" stop-color="${edgeTop}" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    `</defs>` +
+    shadow +
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="url(#bg)"/>` +
+    `<g clip-path="url(#clip)">` +
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#glow)"/>` +
+    `<rect x="${x + 28}" y="${y}" width="${w - 56}" height="1.8" rx="0.9" fill="url(#bar)"/>` +
+    `</g>` +
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="17.5" fill="none" stroke="url(#edge)" stroke-width="1"/>` +
+    `<image href="data:image/png;base64,${circularAvatars.get(persona.key)!.card}" x="${x + 18}" y="${y + 29}" width="84" height="84"/>` +
+    textBold(persona.index, x + 118, y + 37, 11, modeTone) +
+    textRegular(" · ", round(x + 118 + indexW), y + 37, 11, p.muted) +
+    textBold(eyebrow, round(x + 118 + indexW + dotGap), y + 37, 11, p.muted) +
+    textBold(persona.label, x + 118, y + 62, 15, p.ink) +
+    textRegular(line1, x + 118, y + 90, bodySize, p.body) +
+    textRegular(line2, x + 118, y + 111, bodySize, p.body)
   )
 }
 
@@ -594,13 +621,25 @@ function requireContrast() {
     ...Object.values(palette).flatMap((p) => [
       [p.ink, p.bg, 7] as const,
       [p.ink, p.surface, 7] as const,
+      [p.ink, p.cardTop, 7] as const,
+      [p.ink, p.cardBottom, 7] as const,
+      [p.body, p.cardTop, 4.5] as const,
+      [p.body, p.cardBottom, 4.5] as const,
       [p.muted, p.bg, 4.5] as const,
       [p.muted, p.surface, 4.5] as const,
+      [p.muted, p.cardTop, 4.5] as const,
+      [p.muted, p.cardBottom, 4.5] as const,
       [p.attr, p.bg, 7] as const,
       [p.accent, p.bg, 4.5] as const,
       [p.accent, p.surface, 4.5] as const,
+      [p.accent, p.cardTop, 4.5] as const,
+      [p.accent, p.cardBottom, 4.5] as const,
       [p.chat, p.surface, 4.5] as const,
-      ...Object.values(p.modes).map((color) => [color, p.bg, 4.5] as const),
+      ...Object.values(p.modes).flatMap((color) => [
+        [color, p.bg, 4.5] as const,
+        [color, p.cardTop, 4.5] as const,
+        [color, p.cardBottom, 4.5] as const,
+      ]),
     ]),
     ...[tile.light, tile.dark].flatMap((fill) => [
       [tile.ink, fill, 7] as const,
